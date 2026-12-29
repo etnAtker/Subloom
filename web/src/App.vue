@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { NModal, NInput, NButton, NAlert, NTag, useMessage } from "naive-ui";
-import { useConfirm } from "./useConfirm";
-import { ref, computed, watch, h, onMounted, defineAsyncComponent } from "vue";
+import { NButton, NAlert, useMessage } from "naive-ui";
+import { useConfirm } from "./composables/useConfirm";
+import { ref, watch, h, onMounted, defineAsyncComponent } from "vue";
 
 import {
   KeyRound,
@@ -15,14 +15,30 @@ import {
   LogOut,
   Network,
 } from "lucide-vue-next";
-import { useStore } from "./store";
-const Studio = defineAsyncComponent(() => import("./ProfileStudio.vue"));
-const ResourceView = defineAsyncComponent(() => import("./ResourceView.vue"));
-const SystemView = defineAsyncComponent(() => import("./SystemView.vue"));
+import { useStore } from "./stores/store";
+import PasswordDialog from "./features/auth/PasswordDialog.vue";
+import LoginForm from "./features/auth/LoginForm.vue";
+const Studio = defineAsyncComponent(
+  () => import("./features/profiles/ProfileStudio.vue"),
+);
+const ResourceView = defineAsyncComponent(
+  () => import("./features/resources/ResourceView.vue"),
+);
+const OverviewView = defineAsyncComponent(
+  () => import("./features/overview/OverviewView.vue"),
+);
+const TaskView = defineAsyncComponent(
+  () => import("./features/tasks/TaskView.vue"),
+);
+const UserView = defineAsyncComponent(
+  () => import("./features/users/UserView.vue"),
+);
+const changeOpen = ref(false);
+const SystemView = defineAsyncComponent(
+  () => import("./features/system/SystemView.vue"),
+);
 const confirmAction = useConfirm();
 const s = useStore();
-const name = ref(""),
-  password = ref("");
 const tab = ref("配置"),
   dirty = ref(false);
 const pages = [
@@ -43,11 +59,8 @@ watch(
   },
   { flush: "sync" },
 );
-const init = computed(() => !s.session?.initialized);
 onMounted(() => s.run(s.refresh, "", "session"));
 function clear() {
-  selected.value = newPassword.value = newName.value = "";
-  name.value = password.value = "";
   s.error = s.message = "";
   dirty.value = false;
 }
@@ -66,19 +79,6 @@ async function navigate(next: string) {
     tab.value = next;
   }
 }
-function login() {
-  return s.run(
-    async () => {
-      const input = { name: name.value, password: password.value };
-      if (init.value) await s.api("auth/initialize", input);
-      await s.api("auth/login", input);
-      clear();
-      await s.refresh();
-    },
-    "",
-    "login",
-  );
-}
 async function logout() {
   if (await leave())
     return s.run(async () => {
@@ -87,46 +87,6 @@ async function logout() {
       tab.value = "配置";
       await s.refresh();
     });
-}
-function create() {
-  return s.run(
-    async () => {
-      await s.api("users", { name: name.value, password: password.value });
-      clear();
-      await s.refresh();
-    },
-    "已创建",
-    "create-user",
-  );
-}
-function edit(id: string, data: object) {
-  return s.run(async () => {
-    await s.api("users/" + id, data, "PATCH");
-    await s.refresh();
-  }, "已更新");
-}
-const selected = ref(""),
-  newPassword = ref(""),
-  newName = ref("");
-const changeOpen = ref(false),
-  currentPassword = ref(""),
-  replacement = ref("");
-function resetPasswordForm() {
-  currentPassword.value = replacement.value = "";
-}
-function changePassword() {
-  return s.run(
-    async () => {
-      await s.api("auth/password", {
-        currentPassword: currentPassword.value,
-        newPassword: replacement.value,
-      });
-      changeOpen.value = false;
-      resetPasswordForm();
-    },
-    "密码已修改",
-    "password",
-  );
 }
 </script>
 <template>
@@ -167,43 +127,7 @@ function changePassword() {
         </button>
       </div>
     </aside>
-    <n-modal
-      v-if="s.session?.user"
-      v-model:show="changeOpen"
-      preset="card"
-      title="修改密码"
-      style="width: min(400px, 92vw)"
-      @after-leave="resetPasswordForm"
-    >
-      <form class="password-form" @submit.prevent="changePassword">
-        <label
-          >当前密码<n-input
-            v-model:value="currentPassword"
-            type="password"
-            :input-props="{ required: true, autocomplete: 'current-password' }"
-        /></label>
-        <label
-          >新密码<n-input
-            v-model:value="replacement"
-            type="password"
-            maxlength="256"
-            :input-props="{
-              required: true,
-              autocomplete: 'new-password',
-              minlength: '8',
-            }"
-        /></label>
-        <n-alert v-if="s.error" role="alert" type="error">{{
-          s.error
-        }}</n-alert>
-        <n-button
-          type="primary"
-          attr-type="submit"
-          :loading="s.busy('password')"
-          >确认修改</n-button
-        >
-      </form></n-modal
-    >
+    <PasswordDialog v-if="s.session?.user" v-model="changeOpen" />
     <main>
       <n-alert
         v-if="s.error && !changeOpen"
@@ -221,39 +145,7 @@ function changePassword() {
           重试
         </n-button></template
       >
-      <form
-        v-else-if="!s.session.user"
-        class="card auth"
-        @submit.prevent="login"
-      >
-        <div class="mark"><Workflow aria-hidden="true" /></div>
-        <h1>{{ init ? "创建管理员" : "登录 Subloom" }}</h1>
-        <label
-          >用户名<n-input
-            v-model:value.trim="name"
-            maxlength="64"
-            :input-props="{ required: true, autocomplete: 'username' }"
-        /></label>
-        <label
-          >密码<n-input
-            v-model:value="password"
-            type="password"
-            maxlength="256"
-            :placeholder="init ? '至少 8 位' : ''"
-            :input-props="{
-              required: true,
-              autocomplete: init ? 'new-password' : 'current-password',
-              minlength: '8',
-            }"
-        /></label>
-        <n-button
-          block
-          type="primary"
-          attr-type="submit"
-          :loading="s.busy('login')"
-          >{{ init ? "创建并登录" : "登录" }}</n-button
-        >
-      </form>
+      <LoginForm v-else-if="!s.session.user" />
       <template v-else>
         <div v-if="!['概览', '任务', '系统'].includes(tab)" class="row spread">
           <h1>{{ tab }}</h1>
@@ -266,111 +158,10 @@ function changePassword() {
           v-model:dirty="dirty"
           :source="tab === '订阅源'"
         />
-        <SystemView
-          v-else-if="tab !== '用户'"
-          :key="'system-' + tab"
-          :tab="tab"
-          @navigate="navigate"
-        />
-        <template v-else>
-          <form class="card" @submit.prevent="create" @input="dirty = true">
-            <h2>新增用户</h2>
-            <div class="row">
-              <label
-                >用户名<n-input
-                  v-model:value.trim="name"
-                  maxlength="64"
-                  :input-props="{ required: true }"
-              /></label>
-              <label
-                >初始密码<n-input
-                  v-model:value="password"
-                  type="password"
-                  placeholder="至少 8 位"
-                  :input-props="{
-                    required: true,
-                    autocomplete: 'new-password',
-                    minlength: '8',
-                  }"
-              /></label>
-              <n-button
-                type="primary"
-                attr-type="submit"
-                :loading="s.busy('create-user')"
-                >创建用户</n-button
-              >
-            </div>
-          </form>
-          <section class="card record-list">
-            <article v-for="u in s.users" :key="u.id">
-              <div class="record-heading">
-                <b>{{ u.name }}</b><n-tag
-                  size="small"
-                  :type="u.enabled ? 'success' : 'default'"
-                  >{{
-                    u.admin ? "管理员" : u.enabled ? "已启用" : "已禁用"
-                  }}</n-tag
-                >
-                <div v-if="!u.admin" class="row-actions">
-                  <n-button
-                    size="small"
-                    secondary
-                    @click="
-                      selected = u.id;
-                      newName = u.name;
-                      newPassword = '';
-                    "
-                  >
-                    编辑
-                  </n-button>
-                  <n-button
-                    size="small"
-                    quaternary
-                    @click="edit(u.id, { logout: true })"
-                  >
-                    强制注销
-                  </n-button>
-                  <n-button
-                    size="small"
-                    quaternary
-                    :type="u.enabled ? 'error' : 'primary'"
-                    @click="edit(u.id, { enabled: !u.enabled })"
-                  >
-                    {{ u.enabled ? "禁用" : "启用" }}
-                  </n-button>
-                </div>
-              </div>
-              <form
-                v-if="selected === u.id"
-                class="row"
-                @submit.prevent="
-                  edit(u.id, {
-                    name: newName,
-                    password: newPassword || null,
-                  });
-                  selected = '';
-                "
-              >
-                <label
-                  >用户名<n-input
-                    v-model:value="newName"
-                    :input-props="{ required: true }" /></label
-                ><label
-                  >重置密码<n-input
-                    v-model:value="newPassword"
-                    type="password"
-                    placeholder="留空保留原密码"
-                    :input-props="{
-                      autocomplete: 'new-password',
-                      minlength: '8',
-                    }"
-                /></label>
-                <n-button @click="selected = ''">取消</n-button
-                ><n-button attr-type="submit" type="primary">保存</n-button>
-              </form>
-            </article>
-          </section>
-        </template>
+        <OverviewView v-else-if="tab === '概览'" @navigate="navigate" />
+        <TaskView v-else-if="tab === '任务'" />
+        <SystemView v-else-if="tab === '系统'" />
+        <UserView v-else v-model:dirty="dirty" />
       </template>
     </main>
   </div>

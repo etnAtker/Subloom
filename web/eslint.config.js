@@ -2,7 +2,7 @@ import prettier from "eslint-config-prettier";
 import ts from "typescript-eslint";
 import vue from "eslint-plugin-vue";
 export default [
-  { ignores: ["src/api.d.ts"] },
+  { ignores: ["src/api/api.d.ts"] },
   ...ts.configs.recommended,
   ...vue.configs["flat/recommended"],
   {

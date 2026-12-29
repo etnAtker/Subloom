@@ -7,7 +7,7 @@
     "build": "node scripts/check-templates.js && vue-tsc --noEmit && vite build",
     "test": "vitest run src",
     "e2e": "playwright test",
-    "api": "openapi-typescript http://localhost:5080/openapi/v1.json -o src/api.d.ts",
+    "api": "openapi-typescript http://localhost:5080/openapi/v1.json -o src/api/api.d.ts",
     "lint": "node scripts/check-templates.js && eslint src e2e *.config.ts scripts --max-warnings 0",
     "lint:fix": "eslint src e2e *.config.ts scripts --fix && node scripts/check-templates.js",
     "typecheck": "vue-tsc --noEmit",
