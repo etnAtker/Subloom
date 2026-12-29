@@ -19,7 +19,8 @@ public record Diagnostic(string Code, string Message, Guid? ResourceId = null, s
 public record Draft(Guid? Id, string Name, int Version, Profile Document);
 public record ResourceInput(string Name, string Content, string Prefix = "");
 public record PreviewNode(string NodeId, Guid SourceId, string Name, string Type, bool Bound);
-public record SelectionPreview(PreviewNode[] Nodes, Dictionary<Guid, string[]> Matches, Dictionary<Guid, string> Errors);
+public record SelectionPreview(PreviewNode[] Nodes, Dictionary<Guid, string[]> Matches, Dictionary<Guid, string> Errors,
+    Guid[] UnavailableSources);
 public record TokenInput(string Note);
 
 internal static partial class LibraryEndpoints
@@ -86,6 +87,8 @@ internal static partial class LibraryEndpoints
         api.MapPost("/profiles/nodes", async (Profile profile, Accounts db, ClaimsPrincipal user) =>
         {
             var (document, sources) = await ResolveSources(db, Owner(user), profile with { RuleBindings = [] });
+            var unavailable = sources.Where(s => s.Content == "").Select(s => s.Id).ToArray();
+            if (unavailable.Length > 0) document = ExcludeResources(document, unavailable);
             var selection = new NodeSelection(document, sources);
             var matches = new Dictionary<Guid, string[]>();
             var errors = new Dictionary<Guid, string>();
@@ -96,7 +99,7 @@ internal static partial class LibraryEndpoints
             }
             var nodes = selection.Nodes.Select(n => new PreviewNode(n.NodeId, n.SourceId, n.Name, n.Type,
                 n.Data.Children.ContainsKey("interface-name"))).ToArray();
-            return new SelectionPreview(nodes, matches, errors);
+            return new SelectionPreview(nodes, matches, errors, unavailable);
         });
         api.MapPost("/profiles/preview", async (Profile document, Accounts db, ClaimsPrincipal user) =>
             Results.Text((await Render(db, Owner(user), document)).Yaml));

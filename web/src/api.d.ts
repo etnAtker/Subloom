@@ -2443,6 +2443,7 @@ export interface components {
             errors: {
                 [key: string]: string;
             };
+            unavailableSources: string[];
         };
         Session: {
             initialized: boolean;

@@ -542,6 +542,9 @@ const visible = computed(() =>
       <n-alert v-if="failure || issue" type="error">{{
         failure || issue
       }}</n-alert>
+      <n-alert v-if="preview?.unavailableSources.length" type="warning">
+        暂无快照，未计入预览 · {{ preview.unavailableSources.map(sourceName).join("、") }}
+      </n-alert>
       <template v-if="c">
         <div class="result-heading">
           <h3>

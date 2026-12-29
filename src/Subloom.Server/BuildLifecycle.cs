@@ -34,6 +34,7 @@ internal static partial class LibraryEndpoints
     {
         var inputs = await SnapshotIds(db, owner, p);
         var (document, sources) = await ResolveSources(db, owner, p);
+        if (sources.Any(s => s.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
         var rules = await db.OwnedRules(owner, document.RuleBindings.Select(b => b.RulesetId).ToArray()).ToArrayAsync();
         if (rules.Any(r => r.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
         var header = p.InfoOptions?.GenerateUserInfoHeader == true
@@ -46,20 +47,21 @@ internal static partial class LibraryEndpoints
         var ids = References(p);
         if ((await Missing(db, owner, ids)).Length > 0) throw new InvalidDataException("依赖缺失或未获授权");
         var disabled = await db.Resources.Where(r => ids.Contains(r.Id) && !r.Enabled).Select(r => r.Id).ToArrayAsync();
-        var document = p with
-        {
-            SourceIds = p.SourceIds.Except(disabled).ToArray(),
-            RuleBindings = p.RuleBindings.Where(b => !disabled.Contains(b.RulesetId)).ToArray(),
-            Collections = p.Collections.Select(c => c with
-            {
-                Inputs = c.Inputs.Where(i => !disabled.Contains(i.SourceId ?? Guid.Empty)
-                    && !(i.Kind == "source" && disabled.Contains(i.Id ?? Guid.Empty))).ToArray()
-            }).ToArray()
-        };
+        var document = ExcludeResources(p, disabled);
         var sources = await db.OwnedSources(owner, document.SourceIds).ToArrayAsync();
-        if (sources.Any(s => s.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
         return (document, sources);
     }
+
+    private static Profile ExcludeResources(Profile p, Guid[] excluded) => p with
+    {
+        SourceIds = p.SourceIds.Except(excluded).ToArray(),
+        RuleBindings = p.RuleBindings.Where(b => !excluded.Contains(b.RulesetId)).ToArray(),
+        Collections = p.Collections.Select(c => c with
+        {
+            Inputs = c.Inputs.Where(i => !excluded.Contains(i.SourceId ?? Guid.Empty)
+                && !(i.Kind == "source" && excluded.Contains(i.Id ?? Guid.Empty))).ToArray()
+        }).ToArray()
+    };
 
     private static async Task<string> SnapshotIds(Accounts db, Guid owner, Profile p)
     {

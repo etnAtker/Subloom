@@ -99,6 +99,28 @@ public class RemoteTests
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(edit, remote)).StatusCode);
     }
 
+    [Fact]
+    public async Task NodePreviewSkipsOnlyMissingSnapshotsWhileBuildRequiresAll()
+    {
+        await using var app = AccountTests.Start();
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var ready = await Create(client, "sources", new ResourceInput("可用", BuildTests.Local("HK").Content));
+        var empty = await Create(client, "sources/remote", new RemoteInput("空", "https://example.invalid/"));
+        var rule = await Create(client, "rulesets", new ResourceInput("兜底", "MATCH"));
+        var doc = Document(ready, rule);
+        var mixed = doc.Collections[0] with { Inputs = [new("source", ready), new("source", empty)] };
+        doc = doc with { SourceIds = [ready, empty], Collections = [mixed] };
+        var response = await client.PostAsJsonAsync("/api/profiles/nodes", doc);
+        var preview = (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<SelectionPreview>())!;
+        Assert.Equal(empty, Assert.Single(preview.UnavailableSources));
+        Assert.Equal(Assert.Single(preview.Nodes).NodeId, Assert.Single(preview.Matches[mixed.Id]));
+        Assert.Empty(preview.Errors);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/profiles/preview", doc)).StatusCode);
+        var profile = await Create(client, "profiles", new Draft(null, "测试", 0, doc));
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync($"/api/profiles/{profile}/publish?version=1", null)).StatusCode);
+    }
+
     internal static async Task<TaskLog> RefreshResource(HttpClient a, string resource)
     {
         var response = await a.PostAsync($"/api/{resource}/refresh", null);
