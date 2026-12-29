@@ -74,7 +74,7 @@ public class SharingTests
         (await a.PostAsync($"/api/resources/{src}/enabled?enabled=true", null)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.OK, (await b.GetAsync(path)).StatusCode);
         using var scope = app.Services.CreateScope();
-        var background = scope.ServiceProvider.GetRequiredService<Accounts>();
+        var background = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
         var stale = await background.Profiles.SingleAsync(p => p.Id == copy);
         (await a.DeleteAsync($"/api/resources/{src}/grants/{bob}")).EnsureSuccessStatusCode();
         stale.CurrentBuildId = Guid.NewGuid();

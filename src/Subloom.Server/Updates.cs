@@ -80,7 +80,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+                var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
                 var due = await db.Resources.Where(r => r.Enabled && r.Url != null && r.NextFetchAt <= DateTime.UtcNow)
                     .Select(r => new { r.Id, r.OwnerId }).ToArrayAsync(stoppingToken);
                 foreach (var r in due) Start(r.Id, r.OwnerId, "定时");
@@ -104,7 +104,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             await previous;
             lock (running) job.Change = -1;
             await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
             var r = await db.Resources.FindAsync([id], ct);
             if (r is not { Enabled: true, Url: not null }) return;
             lock (running)
@@ -126,7 +126,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
         }
     }
 
-    private async Task Refresh(Accounts db, ResourceState r, Guid task, string trigger, CancellationToken ct)
+    private async Task Refresh(SubloomDbContext db, ResourceState r, Guid task, string trigger, CancellationToken ct)
     {
         var started = DateTime.UtcNow;
         string stage = "拉取";

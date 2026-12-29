@@ -26,7 +26,7 @@ internal static class SnapshotStorage
         return reader.ReadToEnd();
     }
 
-    internal static async Task<Snapshot> Save(Accounts db, Snapshot input)
+    internal static async Task<Snapshot> Save(SubloomDbContext db, Snapshot input)
     {
         var bytes = Encoding.UTF8.GetBytes(input.Content + "\0" + input.UserInfo);
         var digest = Convert.ToHexString(SHA256.HashData(bytes));

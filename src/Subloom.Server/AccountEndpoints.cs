@@ -22,7 +22,7 @@ internal static class AccountEndpoints
     public static void MapAccounts(this IEndpointRouteBuilder routes)
     {
         var auth = routes.MapGroup("/api/auth");
-        auth.MapGet("/session", async (HttpContext ctx, Accounts db, IAntiforgery csrf) =>
+        auth.MapGet("/session", async (HttpContext ctx, SubloomDbContext db, IAntiforgery csrf) =>
         {
             var id = ctx.User.FindFirstValue(ClaimTypes.NameIdentifier);
             var user = id is null ? null : await db.Users.FindAsync(Guid.Parse(id));
@@ -30,10 +30,10 @@ internal static class AccountEndpoints
                 user is null ? null : new Member(user.Id, user.Name, user.Admin, user.DisabledAt == null),
                 csrf.GetAndStoreTokens(ctx).RequestToken!);
         });
-        auth.MapPost("/initialize", (Credentials input, Accounts db, IPasswordHasher<Account> hash) =>
+        auth.MapPost("/initialize", (Credentials input, SubloomDbContext db, IPasswordHasher<Account> hash) =>
             Create(input, db, hash, true));
         auth.MapPost("/login", Login);
-        auth.MapPost("/password", async (PasswordChange input, Accounts db, HttpContext ctx, IPasswordHasher<Account> hash) =>
+        auth.MapPost("/password", async (PasswordChange input, SubloomDbContext db, HttpContext ctx, IPasswordHasher<Account> hash) =>
         {
             var user = (await db.Users.FindAsync(Guid.Parse(ctx.User.FindFirstValue(ClaimTypes.NameIdentifier)!)))!;
             if (user.Admin) return Results.Forbid();
@@ -55,14 +55,14 @@ internal static class AccountEndpoints
         }).RequireAuthorization();
 
         var users = routes.MapGroup("/api/users").RequireAuthorization("admin");
-        users.MapGet("/", (Accounts db) => db.Users.OrderBy(x => x.Name)
+        users.MapGet("/", (SubloomDbContext db) => db.Users.OrderBy(x => x.Name)
             .Select(x => new Member(x.Id, x.Name, x.Admin, x.DisabledAt == null)).ToListAsync());
-        users.MapPost("/", (Credentials input, Accounts db, IPasswordHasher<Account> hash) =>
+        users.MapPost("/", (Credentials input, SubloomDbContext db, IPasswordHasher<Account> hash) =>
             Create(input, db, hash, false));
         users.MapPatch("/{id:guid}", Update);
     }
 
-    private static async Task<IResult> Login(Credentials input, Accounts db,
+    private static async Task<IResult> Login(Credentials input, SubloomDbContext db,
         IPasswordHasher<Account> hash, HttpContext ctx)
     {
         var name = input.Name?.Trim().ToUpperInvariant();
@@ -85,7 +85,7 @@ internal static class AccountEndpoints
         return ctx.SignInAsync(new ClaimsPrincipal(identity));
     }
 
-    private static async Task<IResult> Create(Credentials input, Accounts db,
+    private static async Task<IResult> Create(Credentials input, SubloomDbContext db,
         IPasswordHasher<Account> hash, bool admin)
     {
         if (admin && await db.Users.AnyAsync(x => x.Admin)) return Results.Conflict();
@@ -94,7 +94,7 @@ internal static class AccountEndpoints
         return await Save(user, input, db, hash);
     }
 
-    private static async Task<IResult> Update(Guid id, EditUser edit, Accounts db, IPasswordHasher<Account> hash)
+    private static async Task<IResult> Update(Guid id, EditUser edit, SubloomDbContext db, IPasswordHasher<Account> hash)
     {
         var user = await db.Users.FindAsync(id);
         if (user is null) return Results.NotFound();
@@ -106,7 +106,7 @@ internal static class AccountEndpoints
             edit.Password != null);
     }
 
-    private static async Task<IResult> Save(Account user, Credentials input, Accounts db,
+    private static async Task<IResult> Save(Account user, Credentials input, SubloomDbContext db,
         IPasswordHasher<Account> hash, bool setPassword = true)
     {
         if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 64 ||

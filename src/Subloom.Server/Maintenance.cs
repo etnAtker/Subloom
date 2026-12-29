@@ -22,15 +22,15 @@ internal sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenan
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
-                await Clean(scope.ServiceProvider.GetRequiredService<Accounts>());
+                await Clean(scope.ServiceProvider.GetRequiredService<SubloomDbContext>());
             }
             catch (Exception ex) { logger.LogError("定时清理失败，原因 {Reason}", ex.GetBaseException().GetType().Name); }
         }
     }
 
-    public static async Task<Retention> Policy(Accounts db) => await db.Policies.SingleOrDefaultAsync() ?? new();
+    public static async Task<Retention> Policy(SubloomDbContext db) => await db.Policies.SingleOrDefaultAsync() ?? new();
 
-    public static async Task<int> Clean(Accounts db)
+    public static async Task<int> Clean(SubloomDbContext db)
     {
         static int Limit(int value) => value == 0 ? int.MaxValue : value;
         var policy = await Policy(db);
@@ -69,7 +69,7 @@ internal sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenan
         return count;
     }
 
-    public static async Task<string> Backup(Accounts db)
+    public static async Task<string> Backup(SubloomDbContext db)
     {
         var source = (SqliteConnection)db.Database.GetDbConnection();
         await source.OpenAsync();
@@ -91,7 +91,7 @@ internal static partial class LibraryEndpoints
     {
         var system = api.MapGroup("/maintenance").RequireAuthorization("admin");
         system.MapGet("/retention", Maintenance.Policy);
-        system.MapPut("/retention", async (Retention policy, Accounts db) =>
+        system.MapPut("/retention", async (Retention policy, SubloomDbContext db) =>
         {
             if (policy.Id != 1 || new[] { policy.Revisions, policy.Builds, policy.Sources, policy.Rulesets, policy.Days }
                 .Any(x => x < 0)) return Results.BadRequest("保留值不能为负数");
@@ -103,7 +103,7 @@ internal static partial class LibraryEndpoints
         });
         system.MapPost("/cleanup", Maintenance.Clean);
         system.MapPost("/backup", Maintenance.Backup);
-        api.MapGet("/profiles/{id:guid}/history", async (Guid id, ClaimsPrincipal user, Accounts db) =>
+        api.MapGet("/profiles/{id:guid}/history", async (Guid id, ClaimsPrincipal user, SubloomDbContext db) =>
         {
             var owner = Owner(user);
             var p = await db.Profiles.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == owner);
@@ -121,7 +121,7 @@ internal static partial class LibraryEndpoints
             return Results.Ok(rows);
         });
         api.MapPost("/profiles/{id:guid}/restore/{revision:guid}", async (Guid id, Guid revision, int version,
-            Accounts db, ClaimsPrincipal user) =>
+            SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             var p = await db.Profiles.SingleOrDefaultAsync(p => p.Id == id && p.OwnerId == owner);
@@ -131,7 +131,7 @@ internal static partial class LibraryEndpoints
             if ((await Missing(db, owner, References(document))).Length > 0) return Results.NotFound();
             return await SaveDraft(new(id, p.Name, version, document), db, user);
         });
-        api.MapDelete("/profiles/{id:guid}", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapDelete("/profiles/{id:guid}", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             await using var tx = await db.Database.BeginTransactionAsync();

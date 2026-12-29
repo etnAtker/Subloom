@@ -11,8 +11,8 @@ public class MigrationTests
     private const string BeforeMirrors = "20261228114308_DraftDiagnostics";
     private const string Mirrors = "20261229031409_RuleMirrors";
 
-    private static Accounts Open(SqliteConnection connection) =>
-        new(new DbContextOptionsBuilder<Accounts>().UseSqlite(connection)
+    private static SubloomDbContext Open(SqliteConnection connection) =>
+        new(new DbContextOptionsBuilder<SubloomDbContext>().UseSqlite(connection)
             .ConfigureWarnings(w => w.Throw(RelationalEventId.NonTransactionalMigrationOperationWarning)).Options);
 
     [Fact]

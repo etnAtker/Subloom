@@ -54,7 +54,7 @@ internal static partial class LibraryEndpoints
         MapSharing(api);
         MapMaintenance(api);
         MapResources(api);
-        api.MapGet("/sources", async (Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/sources", async (SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             var own = await db.Sources.Where(s => s.OwnerId == me).Select(s => s.Id).ToListAsync();
@@ -62,16 +62,16 @@ internal static partial class LibraryEndpoints
             return rows.Select(s => own.Contains(s.Id) || s.Content == "" ? s :
                 s with { Content = YamlConfig.NodeContent(s.Content) }).ToArray();
         });
-        api.MapGet("/rulesets", (Accounts db, ClaimsPrincipal user) => db.OwnedRules(Owner(user)).ToListAsync());
-        api.MapPost("/sources", (ResourceInput input, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/rulesets", (SubloomDbContext db, ClaimsPrincipal user) => db.OwnedRules(Owner(user)).ToListAsync());
+        api.MapPost("/sources", (ResourceInput input, SubloomDbContext db, ClaimsPrincipal user) =>
             CreateResource(input, db, Owner(user), true));
-        api.MapPost("/rulesets", (ResourceInput input, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/rulesets", (ResourceInput input, SubloomDbContext db, ClaimsPrincipal user) =>
             CreateResource(input, db, Owner(user), false));
-        api.MapPut("/sources/{id:guid}", (Guid id, ResourceInput input, Accounts db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
+        api.MapPut("/sources/{id:guid}", (Guid id, ResourceInput input, SubloomDbContext db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
             UpdateResource(id, input, db, Owner(user), true, log));
-        api.MapPut("/rulesets/{id:guid}", (Guid id, ResourceInput input, Accounts db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
+        api.MapPut("/rulesets/{id:guid}", (Guid id, ResourceInput input, SubloomDbContext db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
             UpdateResource(id, input, db, Owner(user), false, log));
-        api.MapGet("/profiles", async (Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/profiles", async (SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             var items = await db.Profiles.Where(x => x.OwnerId == owner).OrderBy(x => x.Name)
@@ -84,7 +84,7 @@ internal static partial class LibraryEndpoints
                 document = JsonSerializer.Deserialize<Profile>(p.Draft) });
         });
         api.MapPost("/profiles", SaveDraft);
-        api.MapPost("/profiles/nodes", async (Profile profile, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/profiles/nodes", async (Profile profile, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var (document, sources) = await ResolveSources(db, Owner(user), profile with { RuleBindings = [] });
             var unavailable = sources.Where(s => s.Content == "").Select(s => s.Id).ToArray();
@@ -101,13 +101,13 @@ internal static partial class LibraryEndpoints
                 n.Data.Children.ContainsKey("interface-name"))).ToArray();
             return new SelectionPreview(nodes, matches, errors, unavailable);
         });
-        api.MapPost("/profiles/preview", async (Profile document, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/profiles/preview", async (Profile document, SubloomDbContext db, ClaimsPrincipal user) =>
             Results.Text((await Render(db, Owner(user), document)).Yaml));
         api.MapPost("/profiles/{id:guid}/publish", Publish);
-        api.MapGet("/profiles/{id:guid}/tokens", (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/profiles/{id:guid}/tokens", (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
             OwnedLinks(db, Owner(user)).Where(t => t.ProfileId == id)
                 .Select(t => new { t.Id, t.Note, t.Revoked }).ToArrayAsync());
-        api.MapPost("/profiles/{id:guid}/tokens", async (Guid id, TokenInput input, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/profiles/{id:guid}/tokens", async (Guid id, TokenInput input, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             if (!await db.Profiles.AnyAsync(x => x.Id == id && x.OwnerId == owner)) return Results.NotFound();
@@ -117,18 +117,18 @@ internal static partial class LibraryEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(link.Id);
         });
-        api.MapGet("/tokens/{id:guid}", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/tokens/{id:guid}", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var link = await OwnedLinks(db, Owner(user)).SingleOrDefaultAsync(x => x.Id == id && !x.Revoked);
             return link is null ? Results.NotFound() : Results.Text("/sub/" + link.Token);
         });
-        api.MapDelete("/tokens/{id:guid}", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapDelete("/tokens/{id:guid}", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
             await OwnedLinks(db, Owner(user)).Where(x => x.Id == id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Revoked, true))
                 == 1 ? Results.NoContent() : Results.NotFound());
-        api.MapDelete("/tokens/{id:guid}/purge", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapDelete("/tokens/{id:guid}/purge", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
             await OwnedLinks(db, Owner(user)).Where(x => x.Id == id && x.Revoked).ExecuteDeleteAsync()
                 == 1 ? Results.NoContent() : Results.NotFound());
-        api.MapGet("/tokens/{id:guid}/logs", (int? offset, int? limit, Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/tokens/{id:guid}/logs", (int? offset, int? limit, Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var links = OwnedLinks(db, Owner(user));
             return db.AccessLogs.Where(a => a.TokenId == id && links.Any(x => x.Id == a.TokenId))
@@ -138,10 +138,10 @@ internal static partial class LibraryEndpoints
         routes.MapGet("/sub/{token}", Download);
     }
 
-    private static IQueryable<Link> OwnedLinks(Accounts db, Guid owner) =>
+    private static IQueryable<Link> OwnedLinks(SubloomDbContext db, Guid owner) =>
         from t in db.Links join p in db.Profiles on t.ProfileId equals p.Id where p.OwnerId == owner select t;
 
-    private static async Task<IResult> CreateResource(ResourceInput input, Accounts db, Guid owner, bool source)
+    private static async Task<IResult> CreateResource(ResourceInput input, SubloomDbContext db, Guid owner, bool source)
     {
         if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("请填写名称");
         var id = Guid.NewGuid();
@@ -161,7 +161,7 @@ internal static partial class LibraryEndpoints
         return Results.Ok(id);
     }
 
-    private static async Task<IResult> UpdateResource(Guid id, ResourceInput input, Accounts db, Guid owner, bool source, ILogger<LibraryProfile> log)
+    private static async Task<IResult> UpdateResource(Guid id, ResourceInput input, SubloomDbContext db, Guid owner, bool source, ILogger<LibraryProfile> log)
     {
         if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("请填写名称");
         if (source) YamlConfig.Parse(new Source(id, input.Name, input.Prefix, input.Content));
@@ -198,7 +198,7 @@ internal static partial class LibraryEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> SaveDraft(Draft input, Accounts db, ClaimsPrincipal user)
+    private static async Task<IResult> SaveDraft(Draft input, SubloomDbContext db, ClaimsPrincipal user)
     {
         var owner = Owner(user);
         if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("请填写配置名称");
@@ -222,7 +222,7 @@ internal static partial class LibraryEndpoints
         return Results.Ok(p.Id);
     }
 
-    private static async Task<IResult> Publish(Guid id, int version, Accounts db, ClaimsPrincipal user, ILogger<LibraryProfile> log)
+    private static async Task<IResult> Publish(Guid id, int version, SubloomDbContext db, ClaimsPrincipal user, ILogger<LibraryProfile> log)
     {
         var owner = Owner(user);
         var p = await db.Profiles.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == owner);
@@ -260,7 +260,7 @@ internal static partial class LibraryEndpoints
         return Results.Ok(p.CurrentBuildId);
     }
 
-    private static void StoreBuild(Accounts db, LibraryProfile p, Revision revision, (string Yaml, string Inputs, string? Header) result)
+    private static void StoreBuild(SubloomDbContext db, LibraryProfile p, Revision revision, (string Yaml, string Inputs, string? Header) result)
     {
         var bytes = Encoding.UTF8.GetBytes(result.Yaml);
         using var buffer = new MemoryStream();
@@ -275,7 +275,7 @@ internal static partial class LibraryEndpoints
         p.CurrentBuildId = build.Id;
     }
 
-    private static async Task<IResult> Download(string token, Accounts db, HttpContext ctx)
+    private static async Task<IResult> Download(string token, SubloomDbContext db, HttpContext ctx)
     {
         var entry = await (from t in db.Links
                            join p in db.Profiles on t.ProfileId equals p.Id

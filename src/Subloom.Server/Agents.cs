@@ -28,7 +28,7 @@ public sealed class Connections
     }
 }
 
-public sealed class AgentHub(Accounts db, Connections connections, Limits limits, ILogger<AgentHub> logger) : Hub
+public sealed class AgentHub(SubloomDbContext db, Connections connections, Limits limits, ILogger<AgentHub> logger) : Hub
 {
     internal static string Hash(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 
@@ -131,7 +131,7 @@ internal static partial class LibraryEndpoints
 {
     private static void MapAgents(RouteGroupBuilder api)
     {
-        api.MapGet("/agents", async (Accounts db, Connections live, System.Security.Claims.ClaimsPrincipal user) =>
+        api.MapGet("/agents", async (SubloomDbContext db, Connections live, System.Security.Claims.ClaimsPrincipal user) =>
         {
             var admin = user.IsInRole("admin");
             var rows = await db.Agents.Where(a => admin || a.Enabled).ToArrayAsync();
@@ -147,7 +147,7 @@ internal static partial class LibraryEndpoints
             });
         });
         var agents = api.MapGroup("/agents").RequireAuthorization("admin");
-        agents.MapPost("/", async (AgentInput input, Accounts db) =>
+        agents.MapPost("/", async (AgentInput input, SubloomDbContext db) =>
         {
             if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("请填写名称");
             var token = WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32));
@@ -156,7 +156,7 @@ internal static partial class LibraryEndpoints
             await db.SaveChangesAsync();
             return Results.Ok(new { agent.Id, token });
         });
-        agents.MapPost("/{id:guid}/{action}", async (Guid id, string action, Accounts db, Connections live,
+        agents.MapPost("/{id:guid}/{action}", async (Guid id, string action, SubloomDbContext db, Connections live,
             IHubContext<AgentHub> hub, CancellationToken ct) =>
         {
             var agent = await db.Agents.FindAsync(id);

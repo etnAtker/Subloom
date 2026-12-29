@@ -127,7 +127,7 @@ public class MirrorTests
         Assert.Equal(Target + url, outlet.Requests.Last().Request.Url);
         Assert.False(outlet.Requests.Last().Request.Headers.ContainsKey("If-None-Match"));
         using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+        var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
         Assert.NotNull((await db.Rulesets.AsNoTracking().SingleAsync()).SnapshotId);
         var agentResponse = await client.PostAsJsonAsync("/api/agents", new { name = "出口" });
         var agentId = (await agentResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -157,7 +157,7 @@ public class MirrorTests
         var b = await Create(client, "rulesets/remote", new RemoteInput("乙", Target + "b"));
         await RemoteTests.RefreshResource(client, $"rulesets/{a}");
         using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+        var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
         Task<ResourceState> Read(Guid id) => db.Resources.AsNoTracking().SingleAsync(r => r.Id == id);
         const string route = "/api/resources/remote";
         async Task<JsonElement> Patch(RemotePatch patch)
@@ -225,7 +225,7 @@ public class MirrorTests
         Assert.Equal(HttpStatusCode.NotFound, (await other.PutAsJsonAsync(route, new MirrorSelection([a], mirror))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await owner.PutAsJsonAsync(route, new MirrorSelection([a, b], mirror))).StatusCode);
         using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+        var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
         Task<Guid?> MirrorOf(Guid id) => db.Resources.Where(x => x.Id == id).Select(x => x.MirrorId).SingleAsync();
         Assert.Null(await MirrorOf(a));
         (await owner.PutAsJsonAsync(route, new MirrorSelection([a], mirror))).EnsureSuccessStatusCode();

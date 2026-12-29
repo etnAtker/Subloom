@@ -9,7 +9,7 @@ using Subloom.Server;
 
 namespace Subloom.Server.Migrations
 {
-    [DbContext(typeof(Accounts))]
+    [DbContext(typeof(SubloomDbContext))]
     partial class AccountsModelSnapshot : ModelSnapshot
     {
         protected override void BuildModel(ModelBuilder modelBuilder)

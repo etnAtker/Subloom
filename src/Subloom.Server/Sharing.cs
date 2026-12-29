@@ -12,11 +12,11 @@ public record GrantInput(Guid UserId, Guid[] Dependencies);
 
 internal static partial class LibraryEndpoints
 {
-    private static async Task<bool> Owns(Accounts db, Guid owner, Guid id) =>
+    private static async Task<bool> Owns(SubloomDbContext db, Guid owner, Guid id) =>
         await db.Resources.AnyAsync(r => r.OwnerId == owner && r.Id == id) ||
         await db.Profiles.AnyAsync(p => p.OwnerId == owner && p.Id == id && p.PublishedRevisionId != null);
 
-    private static async Task<Guid[]> MissingForShare(Accounts db, Guid profileId, Guid user)
+    private static async Task<Guid[]> MissingForShare(SubloomDbContext db, Guid profileId, Guid user)
     {
         var ids = await db.Dependencies.Where(d => d.ProfileId == profileId && d.Published)
             .Select(d => d.ResourceId).ToArrayAsync();
@@ -25,20 +25,20 @@ internal static partial class LibraryEndpoints
 
     private static void MapSharing(RouteGroupBuilder api)
     {
-        api.MapGet("/recipients", (Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/recipients", (SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             return db.Users.Where(u => u.Id != me && u.DisabledAt == null)
                 .Select(u => new { u.Id, u.Name }).ToArrayAsync();
         });
-        api.MapGet("/resources/{id:guid}/grants", async (Guid id, ClaimsPrincipal user, Accounts db) =>
+        api.MapGet("/resources/{id:guid}/grants", async (Guid id, ClaimsPrincipal user, SubloomDbContext db) =>
         {
             if (!await Owns(db, Owner(user), id)) return Results.NotFound();
             return Results.Ok(await (from g in db.Grants join u in db.Users on g.UserId equals u.Id
                                      where g.ResourceId == id select new { u.Id, u.Name, g.Created }).ToArrayAsync());
         });
         api.MapGet("/resources/{id:guid}/grants/{recipient:guid}", async (Guid id, Guid recipient,
-            ClaimsPrincipal user, Accounts db) =>
+            ClaimsPrincipal user, SubloomDbContext db) =>
         {
             var me = Owner(user);
             if (!await Owns(db, me, id)) return Results.NotFound();
@@ -52,7 +52,7 @@ internal static partial class LibraryEndpoints
                                 where d.Published && d.ResourceId == id && g.UserId == recipient select g).CountAsync();
             return Results.Ok(new { missing, own, affected, shared });
         });
-        api.MapPost("/resources/{id:guid}/grants", async (Guid id, GrantInput input, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/resources/{id:guid}/grants", async (Guid id, GrantInput input, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             var recipient = input.UserId;
@@ -74,7 +74,7 @@ internal static partial class LibraryEndpoints
             return Results.NoContent();
         });
         api.MapDelete("/resources/{id:guid}/grants/{recipient:guid}", async (Guid id, Guid recipient,
-            Accounts db, ClaimsPrincipal user) =>
+            SubloomDbContext db, ClaimsPrincipal user) =>
         {
             await using var tx = await db.Database.BeginTransactionAsync();
             if (!await Owns(db, Owner(user), id)) return Results.NotFound();
@@ -83,7 +83,7 @@ internal static partial class LibraryEndpoints
             await tx.CommitAsync();
             return Results.NoContent();
         });
-        api.MapGet("/profiles/shared", async (Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/profiles/shared", async (SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             var shared = db.Shared(me);
@@ -95,7 +95,7 @@ internal static partial class LibraryEndpoints
                     visible.Add(new { p.Id, p.Name, document = JsonSerializer.Deserialize<Profile>(p.Document) });
             return Results.Ok(visible);
         });
-        api.MapPost("/profiles/{id:guid}/copy", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/profiles/{id:guid}/copy", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             await using var tx = await db.Database.BeginTransactionAsync();
@@ -111,7 +111,7 @@ internal static partial class LibraryEndpoints
             await tx.CommitAsync();
             return Results.Ok(copy.Id);
         });
-        api.MapPost("/rulesets/{id:guid}/copy", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapPost("/rulesets/{id:guid}/copy", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var me = Owner(user);
             await using var tx = await db.Database.BeginTransactionAsync();

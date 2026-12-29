@@ -13,7 +13,7 @@ internal static partial class LibraryEndpoints
 {
     private static void MapResources(RouteGroupBuilder api)
     {
-        api.MapGet("/resources", async (Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/resources", async (SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             var shared = db.Shared(owner);
@@ -33,11 +33,11 @@ internal static partial class LibraryEndpoints
         foreach (var kind in new[] { "sources", "rulesets" })
         {
             var source = kind == "sources";
-            api.MapPost("/" + kind + "/remote", (RemoteInput input, ClaimsPrincipal user, Accounts db,
+            api.MapPost("/" + kind + "/remote", (RemoteInput input, ClaimsPrincipal user, SubloomDbContext db,
                 Updates updates, HttpResponse response) => Configure(db, Owner(user), source, null, input, updates, response));
-            api.MapPut("/" + kind + "/{id:guid}/remote", (Guid id, RemoteInput input, ClaimsPrincipal user, Accounts db,
+            api.MapPut("/" + kind + "/{id:guid}/remote", (Guid id, RemoteInput input, ClaimsPrincipal user, SubloomDbContext db,
                 Updates updates, HttpResponse response) => Configure(db, Owner(user), source, id, input, updates, response));
-            api.MapPost("/" + kind + "/{id:guid}/refresh", async (Guid id, ClaimsPrincipal user, Accounts db, Updates updates) =>
+            api.MapPost("/" + kind + "/{id:guid}/refresh", async (Guid id, ClaimsPrincipal user, SubloomDbContext db, Updates updates) =>
             {
                 var owner = Owner(user);
                 if (!await db.Resources.AnyAsync(r => r.Id == id && r.OwnerId == owner && r.Source == source &&
@@ -45,9 +45,9 @@ internal static partial class LibraryEndpoints
                 return Results.Accepted(value: new { taskId = updates.Start(id, owner, "手动") });
             });
         }
-        api.MapPatch("/resources/remote", (RemotePatch input, ClaimsPrincipal user, Accounts db, Updates updates) =>
+        api.MapPatch("/resources/remote", (RemotePatch input, ClaimsPrincipal user, SubloomDbContext db, Updates updates) =>
             EditRemote(db, Owner(user), input, updates));
-        api.MapPost("/resources/refresh", async (Guid[] ids, Accounts db, ClaimsPrincipal user, Updates updates) =>
+        api.MapPost("/resources/refresh", async (Guid[] ids, SubloomDbContext db, ClaimsPrincipal user, Updates updates) =>
         {
             var owner = Owner(user);
             var rows = await db.Resources.Where(r => r.OwnerId == owner && r.Enabled && r.Url != null && ids.Contains(r.Id))
@@ -56,7 +56,7 @@ internal static partial class LibraryEndpoints
         });
         api.MapPost("/tasks/running", (Guid[] ids, ClaimsPrincipal user, Updates updates) =>
             updates.Running(Owner(user), ids));
-        api.MapGet("/tasks", async (int? offset, int? limit, Guid? id, string? stage, DateTime? since, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/tasks", async (int? offset, int? limit, Guid? id, string? stage, DateTime? since, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             var admin = user.IsInRole("admin");
@@ -65,7 +65,7 @@ internal static partial class LibraryEndpoints
                 .OrderByDescending(t => t.Started).ThenByDescending(x => x.Id)
                 .Skip(Math.Max(0, offset ?? 0)).Take(Math.Clamp(limit ?? 200, 1, 200)).ToArrayAsync();
         });
-        api.MapPost("/resources/{id:guid}/enabled", async (Guid id, bool enabled, Accounts db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
+        api.MapPost("/resources/{id:guid}/enabled", async (Guid id, bool enabled, SubloomDbContext db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
         {
             var owner = Owner(user);
             await using var tx = await db.Database.BeginTransactionAsync();
@@ -81,7 +81,7 @@ internal static partial class LibraryEndpoints
             await Rebuild(db, affected, "启停", log);
             return Results.NoContent();
         });
-        api.MapPost("/profiles/{id:guid}/rebuild", async (Guid id, Accounts db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
+        api.MapPost("/profiles/{id:guid}/rebuild", async (Guid id, SubloomDbContext db, ClaimsPrincipal user, ILogger<LibraryProfile> log) =>
         {
             var owner = Owner(user);
             if (await db.Profiles.Where(p => p.OwnerId == owner && p.Id == id && p.PublishedRevisionId != null)
@@ -89,7 +89,7 @@ internal static partial class LibraryEndpoints
             await Rebuild(db, [id], "手动", log);
             return Results.NoContent();
         });
-        api.MapGet("/resources/{id:guid}/references", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/resources/{id:guid}/references", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             if (!await db.Resources.AnyAsync(x => x.Id == id && x.OwnerId == owner)) return Results.NotFound();
@@ -104,7 +104,7 @@ internal static partial class LibraryEndpoints
                 published = group.Any(r => r.Published)
             }).OrderBy(r => r.name));
         });
-        api.MapDelete("/resources/{id:guid}", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapDelete("/resources/{id:guid}", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);
             await using var tx = await db.Database.BeginTransactionAsync();
@@ -119,7 +119,7 @@ internal static partial class LibraryEndpoints
             await tx.CommitAsync();
             return Results.NoContent();
         });
-        api.MapGet("/sources/{id:guid}/nodes", async (Guid id, Accounts db, ClaimsPrincipal user) =>
+        api.MapGet("/sources/{id:guid}/nodes", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var source = (await db.OwnedSources(Owner(user)).ToListAsync()).FirstOrDefault(s => s.Id == id);
             if (source == null) return Results.NotFound();
@@ -128,7 +128,7 @@ internal static partial class LibraryEndpoints
         });
     }
 
-    private static async Task<IResult> Configure(Accounts db, Guid owner, bool source, Guid? id, RemoteInput input,
+    private static async Task<IResult> Configure(SubloomDbContext db, Guid owner, bool source, Guid? id, RemoteInput input,
         Updates updates, HttpResponse response)
     {
         if (!PublicHttp.ValidUrl(input.Url) || string.IsNullOrWhiteSpace(input.Name))

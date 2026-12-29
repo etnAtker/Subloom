@@ -311,7 +311,7 @@ public class RemoteTests
         (await a.PostAsync("/api/maintenance/cleanup", null)).EnsureSuccessStatusCode();
         var file = await (await a.PostAsync("/api/maintenance/backup", null)).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
         using var scope = app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+        var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
         var dir = Path.GetDirectoryName(Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions
             .GetDbConnection(db.Database).DataSource)!;
         var restored = Directory.CreateDirectory(Path.Combine(dir, "restore")).FullName;

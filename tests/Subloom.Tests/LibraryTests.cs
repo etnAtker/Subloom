@@ -66,7 +66,7 @@ public class LibraryTests
         Assert.Equal(HttpStatusCode.NotFound, (await alice.GetAsync(first)).StatusCode);
         using (var scope = app.Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+            var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
             Assert.False(await db.Links.AnyAsync(x => x.Id == one));
             Assert.False(await db.AccessLogs.AnyAsync(x => x.TokenId == one));
             Assert.True(await db.AccessLogs.AnyAsync(x => x.TokenId == two));

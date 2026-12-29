@@ -13,7 +13,7 @@ internal static partial class LibraryEndpoints
                 .Select(i => i.Kind == "node" ? i.SourceId : i.Kind == "source" ? i.Id : null)
                 .OfType<Guid>()).Distinct().ToArray();
 
-    internal static async Task Index(Accounts db, Guid profile, Profile document, bool published)
+    internal static async Task Index(SubloomDbContext db, Guid profile, Profile document, bool published)
     {
         var old = await db.Dependencies.Where(d => d.ProfileId == profile && d.Published == published).ToListAsync();
         var ids = References(document);
@@ -22,7 +22,7 @@ internal static partial class LibraryEndpoints
             db.Dependencies.Add(new(profile, id, published));
     }
 
-    internal static async Task<Guid[]> Missing(Accounts db, Guid owner, Guid[] ids)
+    internal static async Task<Guid[]> Missing(SubloomDbContext db, Guid owner, Guid[] ids)
     {
         var shared = db.Shared(owner);
         var visible = await db.Resources.Where(s => ids.Contains(s.Id) &&
@@ -30,7 +30,7 @@ internal static partial class LibraryEndpoints
         return ids.Except(visible).ToArray();
     }
 
-    private static async Task<(string Yaml, string Inputs, string? Header)> Render(Accounts db, Guid owner, Profile p)
+    private static async Task<(string Yaml, string Inputs, string? Header)> Render(SubloomDbContext db, Guid owner, Profile p)
     {
         var inputs = await SnapshotIds(db, owner, p);
         var (document, sources) = await ResolveSources(db, owner, p);
@@ -42,7 +42,7 @@ internal static partial class LibraryEndpoints
         return (ProfileBuilder.Build(document, sources, rules, DateTimeOffset.UtcNow), inputs, header);
     }
 
-    private static async Task<(Profile, Source[])> ResolveSources(Accounts db, Guid owner, Profile p)
+    private static async Task<(Profile, Source[])> ResolveSources(SubloomDbContext db, Guid owner, Profile p)
     {
         var ids = References(p);
         if ((await Missing(db, owner, ids)).Length > 0) throw new InvalidDataException("依赖缺失或未获授权");
@@ -63,7 +63,7 @@ internal static partial class LibraryEndpoints
         }).ToArray()
     };
 
-    private static async Task<string> SnapshotIds(Accounts db, Guid owner, Profile p)
+    private static async Task<string> SnapshotIds(SubloomDbContext db, Guid owner, Profile p)
     {
         var ids = References(p);
         var shared = db.Shared(owner);
@@ -74,7 +74,7 @@ internal static partial class LibraryEndpoints
         return JsonSerializer.Serialize(inputs.Order());
     }
 
-    internal static async Task<Guid[]> Invalidate(Accounts db, Guid resource, bool block = false, Guid? recipient = null)
+    internal static async Task<Guid[]> Invalidate(SubloomDbContext db, Guid resource, bool block = false, Guid? recipient = null)
     {
         var ids = db.Dependencies.Where(d => d.Published && d.ResourceId == resource).Select(d => d.ProfileId);
         var affected = db.Profiles.Where(p => ids.Contains(p.Id) && (recipient == null || p.OwnerId == recipient));
@@ -83,7 +83,7 @@ internal static partial class LibraryEndpoints
         return await affected.Select(p => p.Id).ToArrayAsync();
     }
 
-    internal static async Task Rebuild(Accounts db, IEnumerable<Guid> ids, string trigger, ILogger<LibraryProfile> log)
+    internal static async Task Rebuild(SubloomDbContext db, IEnumerable<Guid> ids, string trigger, ILogger<LibraryProfile> log)
     {
         foreach (var id in ids.Distinct())
         {
@@ -116,7 +116,7 @@ internal static partial class LibraryEndpoints
         }
     }
 
-    private static async Task<int> DistributionStatus(Accounts db, Guid owner, Build build, bool blocked)
+    private static async Task<int> DistributionStatus(SubloomDbContext db, Guid owner, Build build, bool blocked)
     {
         var snapshots = JsonSerializer.Deserialize<Guid[]>(build.Inputs)!;
         var ids = await db.Snapshots.Where(s => snapshots.Contains(s.Id)).Select(s => s.ResourceId).ToArrayAsync();

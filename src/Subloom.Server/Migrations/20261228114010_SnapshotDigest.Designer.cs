@@ -10,7 +10,7 @@ using Subloom.Server;
 
 namespace Subloom.Server.Migrations
 {
-    [DbContext(typeof(Accounts))]
+    [DbContext(typeof(SubloomDbContext))]
     [Migration("20261228114010_SnapshotDigest")]
     partial class SnapshotDigest
     {

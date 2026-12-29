@@ -10,7 +10,7 @@ using Subloom.Server;
 
 namespace Subloom.Server.Migrations
 {
-    [DbContext(typeof(Accounts))]
+    [DbContext(typeof(SubloomDbContext))]
     [Migration("20261229100801_RuleImportNotices")]
     partial class RuleImportNotices
     {

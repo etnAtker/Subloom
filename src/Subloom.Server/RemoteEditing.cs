@@ -49,7 +49,7 @@ internal static partial class LibraryEndpoints
         return (true, fetch && enabled);
     }
 
-    private static async Task<IResult> EditRemote(Accounts db, Guid owner, RemotePatch patch, Updates updates,
+    private static async Task<IResult> EditRemote(SubloomDbContext db, Guid owner, RemotePatch patch, Updates updates,
         bool requireMatch = false)
     {
         if (patch.Source && (patch.MirrorId != null || patch.Format != null))

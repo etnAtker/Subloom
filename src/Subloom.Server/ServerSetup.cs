@@ -27,7 +27,7 @@ public static class ServerSetup
         var services = builder.Services;
         services.AddDataProtection().SetApplicationName("Subloom")
             .PersistKeysToFileSystem(data.CreateSubdirectory("keys"));
-        services.AddDbContext<Accounts>(o => o.UseSqlite(connection.ToString()));
+        services.AddDbContext<SubloomDbContext>(o => o.UseSqlite(connection.ToString()));
         services.AddScoped<IPasswordHasher<Account>, PasswordHasher<Account>>();
         services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
             .AddCookie(o =>
@@ -38,7 +38,7 @@ public static class ServerSetup
                 o.Events.OnRedirectToAccessDenied = c => Status(c.Response, 403);
                 o.Events.OnValidatePrincipal = async c =>
                 {
-                    var db = c.HttpContext.RequestServices.GetRequiredService<Accounts>();
+                    var db = c.HttpContext.RequestServices.GetRequiredService<SubloomDbContext>();
                     var account = await db.Users.FindAsync(Guid.Parse(c.Principal!.FindFirstValue(ClaimTypes.NameIdentifier)!));
                     if (account is null || account.DisabledAt != null ||
                         account.SessionVersion.ToString() != c.Principal!.FindFirstValue("version"))
@@ -71,7 +71,7 @@ public static class ServerSetup
     public static async Task ConfigureServerAsync(this WebApplication app)
     {
         await using (var scope = app.Services.CreateAsyncScope())
-            await scope.ServiceProvider.GetRequiredService<Accounts>().Database.MigrateAsync();
+            await scope.ServiceProvider.GetRequiredService<SubloomDbContext>().Database.MigrateAsync();
 
         var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Subloom.Server");
         log.LogInformation("数据库迁移完成，数据目录 {Directory}", app.Configuration["DATA_DIR"]);
