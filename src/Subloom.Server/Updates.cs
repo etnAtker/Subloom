@@ -109,7 +109,8 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
                 mirrorName = mirror.Name;
                 url = mirror.Rewrite(url);
             }
-            var request = new Fetch(task, url, Headers(r), started.AddSeconds(limits.Timeout),
+            // 直连在取得名额后计时，Agent 的截止时间在派发时确定。
+            var request = new Fetch(task, url, Headers(r), DateTime.MaxValue,
                 limits.MaxBytes, limits.Redirects);
             var result = await outlet.SendAsync(r.AgentId, request, ct);
             if (result.Describe() is { } error)

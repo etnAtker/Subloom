@@ -100,15 +100,15 @@ public sealed class PublicHttp : IDisposable
         FetchResult Fail(FetchError error, SocketError? socket = null, HttpRequestError? code = null) =>
             new(job.RequestId, 0, [], [], watch.ElapsedMilliseconds, error, socket, code);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-        var remaining = (job.Deadline - DateTime.UtcNow).TotalMilliseconds;
-        if (remaining <= 0) return Fail(FetchError.Timeout);
-        timeout.CancelAfter(TimeSpan.FromMilliseconds(Math.Min(limits.Timeout * 1000d, remaining)));
         var ct = timeout.Token;
         try
         {
             await slots.WaitAsync(ct);
             try
             {
+                var remaining = (job.Deadline - DateTime.UtcNow).TotalMilliseconds;
+                if (remaining <= 0) return Fail(FetchError.Timeout);
+                timeout.CancelAfter(TimeSpan.FromMilliseconds(Math.Min(limits.Timeout * 1000d, remaining)));
                 var uri = new Uri(job.Url);
                 var credentials = uri.UserInfo;
                 if (credentials.Length > 0) uri = new UriBuilder(uri) { UserName = "", Password = "" }.Uri;

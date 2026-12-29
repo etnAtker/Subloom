@@ -19,6 +19,36 @@ namespace Subloom.Tests;
 
 public class RemoteTests
 {
+    private sealed class HeldRequest : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            if (request.RequestUri!.AbsolutePath == "/hold")
+            {
+                Started.TrySetResult();
+                await Release.Task.WaitAsync(ct);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("MATCH") };
+        }
+    }
+
+    [Fact]
+    public async Task WaitingForCapacityDoesNotSpendTheHttpTimeout()
+    {
+        var handler = new HeldRequest();
+        using var http = new PublicHttp(new Limits(Capacity: 1, Timeout: 1), handler);
+        var job = new Fetch(Guid.NewGuid(), "https://example.org/hold", [], DateTime.MaxValue, 1024, 0);
+        var first = http.SendAsync(job, default);
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var second = http.SendAsync(job with { RequestId = Guid.NewGuid() }, default);
+        var last = http.SendAsync(job with { RequestId = Guid.NewGuid(), Url = "https://example.org/ok" }, default);
+        Assert.Equal(FetchError.Canceled, (await first).Failure);
+        Assert.Equal(FetchError.Canceled, (await second).Failure);
+        Assert.Equal(200, (await last).Status);
+    }
+
     internal static async Task<TaskLog> RefreshResource(HttpClient a, string resource)
     {
         var response = await a.PostAsync($"/api/{resource}/refresh", null);
