@@ -131,9 +131,10 @@ public class MirrorTests
         Assert.NotNull((await db.Rulesets.AsNoTracking().SingleAsync()).SnapshotId);
         var agentResponse = await client.PostAsJsonAsync("/api/agents", new { name = "出口" });
         var agentId = (await agentResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
-        (await client.PutAsJsonAsync($"/api/rulesets/{id}/remote", input with { AgentId = agentId })).EnsureSuccessStatusCode();
         outlet.Status = 200;
-        await Refresh();
+        var edit = await client.PutAsJsonAsync($"/api/rulesets/{id}/remote", input with { AgentId = agentId });
+        await RemoteTests.WaitForTask(client, Guid.Parse(edit.EnsureSuccessStatusCode().Headers.GetValues("X-Refresh-Task").Single()));
+        Assert.Equal(4, outlet.Requests.Count);
         Assert.Equal(agentId, outlet.Requests.Last().Agent);
         Assert.Equal(Target + url, outlet.Requests.Last().Request.Url);
         (await client.DeleteAsync($"/api/mirrors/{mirror}")).EnsureSuccessStatusCode();
@@ -144,9 +145,67 @@ public class MirrorTests
     }
 
     [Fact]
+    public async Task BatchEditsOnlySelectedFieldsAndFetchesOncePerEnabledChange()
+    {
+        var outlet = new Capture();
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IOutlet>(outlet)));
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var mirror = await Create(client, "mirrors", Input);
+        var a = await Create(client, "rulesets/remote", new RemoteInput("甲", Origin + "a", Zone: "Asia/Shanghai"));
+        var b = await Create(client, "rulesets/remote", new RemoteInput("乙", Target + "b"));
+        await RemoteTests.RefreshResource(client, $"rulesets/{a}");
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+        Task<ResourceState> Read(Guid id) => db.Resources.AsNoTracking().SingleAsync(r => r.Id == id);
+        const string route = "/api/resources/remote";
+        async Task<JsonElement> Patch(RemotePatch patch)
+        {
+            var response = await client.PatchAsJsonAsync(route, patch);
+            return await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();
+        }
+        var schedule = new RemotePatch([a, b], false, Cron: "15 6 1 1 *");
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PatchAsJsonAsync(route,
+            schedule with { Ids = [a, Guid.NewGuid()] })).StatusCode);
+        Assert.Null((await Read(a)).Cron);
+        var planned = await Patch(schedule);
+        Assert.Empty(planned.GetProperty("tasks").EnumerateObject());
+        Assert.Equal(2, planned.GetProperty("changed").GetArrayLength());
+        Assert.Equal("Asia/Shanghai", (await Read(a)).Zone);
+        Assert.Equal("UTC", (await Read(b)).Zone);
+        Assert.NotNull((await Read(b)).NextFetchAt);
+        Assert.Equal("\"rules\"", (await Read(a)).ETag);
+        await Patch(new([b], false, Enabled: false));
+        Assert.Null((await Read(b)).NextFetchAt);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PatchAsJsonAsync(route,
+            new RemotePatch([b], false, Cron: "invalid"))).StatusCode);
+        var patch = new RemotePatch([a, b], false, MirrorId: mirror.ToString(), UserAgent: "Batch", Format: "classical");
+        var edited = await Patch(patch);
+        Assert.Equal(b, Assert.Single(edited.GetProperty("unmatched").EnumerateArray()).GetGuid());
+        var task = Assert.Single(edited.GetProperty("tasks").EnumerateObject());
+        Assert.Equal(a.ToString(), task.Name);
+        Assert.Null((await RemoteTests.WaitForTask(client, task.Value.GetGuid())).Error);
+        Assert.Equal(2, outlet.Requests.Count);
+        var request = outlet.Requests.Last().Request;
+        Assert.Equal(Target + "a", request.Url);
+        Assert.False(request.Headers.ContainsKey("If-None-Match"));
+        Assert.Equal("Batch", Assert.Single(request.Headers["User-Agent"]));
+        var disabled = await Read(b);
+        Assert.Null(disabled.MirrorId);
+        Assert.Equal("Batch", disabled.UserAgent);
+        Assert.Equal("classical", disabled.Format);
+        Assert.Equal(schedule.Cron, disabled.Cron);
+        var repeated = await Patch(patch);
+        Assert.Empty(repeated.GetProperty("changed").EnumerateArray());
+        Assert.Empty(repeated.GetProperty("tasks").EnumerateObject());
+    }
+
+    [Fact]
     public async Task ScopedBatchAndSharedCopy()
     {
-        await using var app = AccountTests.Start();
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IOutlet>(new Capture())));
         using var owner = app.CreateClient();
         using var other = app.CreateClient();
         await Login(owner, new("alice", "owner-test"));
@@ -171,6 +230,8 @@ public class MirrorTests
         Assert.Null(await MirrorOf(a));
         (await owner.PutAsJsonAsync(route, new MirrorSelection([a], mirror))).EnsureSuccessStatusCode();
         (await owner.PostAsJsonAsync($"/api/resources/{a}/grants", new GrantInput(bob, []))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await other.PatchAsJsonAsync("/api/resources/remote",
+            new RemotePatch([a], false, Enabled: false))).StatusCode);
         var copy = await Create(other, $"rulesets/{a}/copy", new { });
         Assert.Equal(mirror, await MirrorOf(copy));
         (await owner.PutAsJsonAsync(route, new MirrorSelection([a], null))).EnsureSuccessStatusCode();

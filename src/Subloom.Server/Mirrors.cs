@@ -28,14 +28,15 @@ public record Mirror(Guid Id, string Name, string Original, string Replacement)
         url.StartsWith(Original, StringComparison.Ordinal) && Usable(url) &&
         (Universal || new Uri(url).Authority == new Uri(Original).Authority);
 
-    internal string Rewrite(string url)
+    internal string? TryRewrite(string url)
     {
-        if (!Matches(url)) throw new InvalidDataException("上游地址与镜像不匹配或包含认证信息");
+        if (!Matches(url)) return null;
         var target = Replacement + url[Original.Length..];
-        if (!Usable(target) || new Uri(target).Authority != new Uri(Replacement).Authority)
-            throw new InvalidDataException("镜像替换后的地址无效，请检查前缀");
-        return target;
+        return Usable(target) && new Uri(target).Authority == new Uri(Replacement).Authority ? target : null;
     }
+
+    internal string Rewrite(string url) => TryRewrite(url) ??
+        throw new InvalidDataException("上游地址与镜像不匹配、包含认证信息或替换后无效");
 }
 
 internal static partial class LibraryEndpoints
@@ -65,7 +66,8 @@ internal static partial class LibraryEndpoints
             await tx.CommitAsync();
             return Results.NoContent();
         });
-        api.MapPut("/rulesets/mirror", ApplyMirror);
+        api.MapPut("/rulesets/mirror", (MirrorSelection input, Accounts db, ClaimsPrincipal user, Updates updates) =>
+            EditRemote(db, Owner(user), new(input.Ids, false, MirrorId: input.MirrorId.ToString()), updates, requireMatch: true));
     }
 
     private static async Task<IResult> SaveMirror(Accounts db, Guid? id, MirrorInput input)
@@ -98,25 +100,4 @@ internal static partial class LibraryEndpoints
         return Results.Ok(mirror.Id);
     }
 
-    private static async Task<IResult> ApplyMirror(MirrorSelection input, Accounts db, ClaimsPrincipal user)
-    {
-        var owner = Owner(user);
-        await using var tx = await db.Database.BeginTransactionAsync();
-        var mirror = input.MirrorId is Guid id ? await db.Mirrors.FindAsync(id) : null;
-        if (input.MirrorId != null && mirror == null) return Results.NotFound();
-        var resources = await db.Resources.Where(r => r.OwnerId == owner && !r.Source && r.Url != null &&
-            input.Ids.Contains(r.Id)).ToArrayAsync();
-        if (resources.Length != input.Ids.Distinct().Count()) return Results.NotFound();
-        foreach (var r in resources)
-        {
-            mirror?.Rewrite(r.Url!);
-            if (r.MirrorId == input.MirrorId) continue;
-            r.MirrorId = input.MirrorId;
-            r.ETag = null;
-            r.Change++;
-        }
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Results.NoContent();
-    }
 }

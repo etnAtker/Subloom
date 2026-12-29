@@ -30,7 +30,7 @@ import AppSelect from "./AppSelect.vue";
 import ContentPreview from "./ContentPreview.vue";
 import SharePanel from "./SharePanel.vue";
 import RemoteOptions from "./RemoteOptions.vue";
-import BatchMirrors from "./BatchMirrors.vue";
+import BatchEdit from "./BatchEdit.vue";
 import BatchResources from "./BatchResources.vue";
 import { blank } from "./resourceInput";
 import { useConfirm } from "./useConfirm";
@@ -67,16 +67,15 @@ const batch = computed(() =>
     .map((r) => r.id),
 );
 
-const mirrorOpen = ref(false);
-const mirrorRules = computed(() =>
+const editOpen = ref(false);
+const editable = computed(() =>
   list.value.flatMap((r) =>
     r.state.owned && r.state.settings?.url
       ? [
           {
             id: r.id,
             name: r.name,
-            url: r.state.settings.url,
-            mirrorId: r.state.settings.mirrorId,
+            settings: r.state.settings,
           },
         ]
       : [],
@@ -97,7 +96,7 @@ const detail = ref(false),
 const refs = ref<{ name: string; draft: boolean; published: boolean }[]>([]);
 const nameInput = ref<InputInst>(),
   panel = ref<HTMLElement>();
-const refreshing = ref(new Set<string>());
+const refreshing = ref(new Map<string, symbol>());
 const batchSaving = ref(false);
 const saving = computed(() => batchSaving.value || s.busy(route + "-save"));
 watch(
@@ -155,13 +154,15 @@ async function switchTo(
 function back() {
   return switchTo(selected.value ?? list.value[0], "back");
 }
-async function refresh(ids: string[]) {
-  const pending = ids.filter((x) => !refreshing.value.has(x));
+async function refresh(ids: string[], started?: string[]) {
+  const pending = started ? ids : ids.filter((x) => !refreshing.value.has(x));
   if (!pending.length) return;
-  for (const key of pending) refreshing.value.add(key);
+  const operation = Symbol();
+  for (const key of pending) refreshing.value.set(key, operation);
   try {
     const owner = s.session?.user?.id;
-    let tasks: string[] = await s.api("resources/refresh", pending);
+    let tasks: string[] =
+      started ?? (await s.api("resources/refresh", pending));
     while (tasks.length) {
       await new Promise((r) => setTimeout(r, 550));
       if (s.session?.user?.id !== owner) return;
@@ -171,8 +172,14 @@ async function refresh(ids: string[]) {
   } catch (e) {
     message.error((e as Error).message);
   } finally {
-    for (const key of pending) refreshing.value.delete(key);
+    for (const key of pending)
+      if (refreshing.value.get(key) === operation) refreshing.value.delete(key);
   }
+}
+function edited(tasks: Record<string, string>) {
+  editOpen.value = false;
+  if (selected.value) select(selected.value);
+  void refresh(Object.keys(tasks), Object.values(tasks));
 }
 async function afterBatch(ids: string[], isRemote: boolean, done: boolean) {
   await s.run(async () => {
@@ -197,6 +204,7 @@ function save(again: boolean) {
             .map((v) => simple.value + "," + v)
             .join("\n")
         : content.value;
+      let task: string | null = null;
       const result = await s.api(
         route +
           (id.value ? "/" + id.value : "") +
@@ -205,11 +213,15 @@ function save(again: boolean) {
           ? form.value
           : { name: form.value.name, prefix: form.value.prefix, content: text },
         create ? "POST" : "PUT",
+        (headers) => {
+          task = headers.get("X-Refresh-Task");
+        },
       );
 
       const key = create ? result : id.value;
       await s.refresh();
       if (create && remote.value) void refresh([key]);
+      else if (task) void refresh([key], [task]);
       if (again) {
         query.value = "";
         const { agentId, format, cron, zone } = form.value;
@@ -293,14 +305,14 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
           ><RefreshCw />全部刷新</n-button
         >
         <n-button
-          v-if="!source && s.mirrors.length && mirrorRules.length"
+          v-if="editable.length"
           :disabled="dirty || saving"
           :title="dirty ? '请先保存或取消当前修改' : undefined"
           @click="
             s.error = '';
-            mirrorOpen = true;
+            editOpen = true;
           "
-          >批量设置镜像</n-button
+          >批量编辑</n-button
         >
         <n-button @click="switchTo(undefined, 'batch')">批量添加</n-button>
       </div>
@@ -560,14 +572,12 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
       </section>
     </div>
   </section>
-  <BatchMirrors
-    v-if="mirrorOpen"
-    :rules="mirrorRules"
-    @close="mirrorOpen = false"
-    @saved="
-      mirrorOpen = false;
-      select(selected);
-    "
+  <BatchEdit
+    v-if="editOpen"
+    :source="source"
+    :rows="editable"
+    @close="editOpen = false"
+    @saved="edited"
   />
   <n-modal
     v-model:show="showRefs"

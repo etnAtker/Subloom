@@ -50,6 +50,7 @@ export const useStore = defineStore("app", () => {
     path: string,
     data?: unknown,
     method = data === undefined ? "GET" : "POST",
+    onSuccess?: (headers: Headers) => void,
   ) {
     const res = await fetch("/api/" + path, {
       method,
@@ -75,6 +76,7 @@ export const useStore = defineStore("app", () => {
                 : "请求失败（" + res.status + "）",
       );
     }
+    onSuccess?.(res.headers);
     return json ? JSON.parse(text) : text;
   }
   let generation = 0;

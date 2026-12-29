@@ -46,11 +46,29 @@
 | `PUT /api/rulesets/{id}/remote` | 替换远程输入，返回碎片 ID |
 | `POST /api/rulesets/{id}/refresh` | 已启用的远程碎片，202 和 `{taskId}` |
 | `POST /api/rulesets/{id}/copy` | 独立复制可见碎片，返回新 ID。远程副本含连接参数，不含原快照 |
-| `PUT /api/rulesets/mirror` | `{ids,mirrorId}`，ID 数组和可空镜像 ID。全部匹配后统一提交，`null` 清除，返回空 |
+| `PUT /api/rulesets/mirror` | `{ids,mirrorId}`，ID 数组和可空镜像 ID。全部匹配后统一提交，`null` 清除，返回空。镜像改变且资源已启用时自动拉取 |
+| `PATCH /api/resources/remote` | [批量编辑远程资源](#批量编辑远程资源)，返回 `{changed,unmatched,tasks}` |
 | `POST /api/resources/refresh` | 请求体直接传 ID 数组。只处理自有、启用、远程的资源，202 和任务 ID 数组 |
 | `POST /api/resources/{id}/enabled?enabled=true` | `enabled` 必填布尔值，更新启停状态，返回空 |
 | `GET /api/resources/{id}/references` | 按配置合并的 `name,draft,published`，其他用户的配置名称隐藏 |
 | `DELETE /api/resources/{id}` | 解除所有草稿与发布引用后可删除，返回空 |
+
+单条远程资源的 `PUT` 请求会替换完整设置。触发[自动拉取](resources.md#定时拉取)时，响应头 `X-Refresh-Task` 包含任务 ID。可通过 `POST /api/tasks/running` 查询进度，无需再发刷新请求。
+
+### 批量编辑远程资源
+
+`PATCH /api/resources/remote` 的请求体中，`ids` 为自有远程资源的 ID 数组，`source` 为布尔值，订阅源填 `true`，规则碎片填 `false`。其余字段省略或填 `null` 时保留原值。
+
+| 字段 | 取值 |
+| --- | --- |
+| `agentId` | 已启用的 Agent ID，空字符串切换为 Server |
+| `mirrorId` | 仅规则。镜像 ID，空字符串清除镜像 |
+| `format` | 仅规则。`auto`、`classical`、`domain` 或 `ipcidr` |
+| `cron`、`zone` | [更新计划和时区](resources.md#定时拉取)分别设置。`cron` 为空字符串表示仅手动 |
+| `userAgent` | 指定 User-Agent，空字符串清除覆盖值，按[请求头优先级](resources.md#资源表单)取值 |
+| `enabled` | 布尔值，`true` 启用，`false` 禁用 |
+
+设置在同一事务中保存。资源不存在、类型不符或非本人所有时返回 404。镜像不匹配的条目只跳过镜像字段。返回的 `changed` 和 `unmatched` 分别是实际修改和镜像不匹配的资源 ID 数组，两者可以重叠。`tasks` 按资源 ID 映射到提交后发起的拉取任务 ID。保存成功不表示拉取成功。
 
 ## 配置与成品
 

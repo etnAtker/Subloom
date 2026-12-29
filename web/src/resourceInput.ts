@@ -1,4 +1,23 @@
-import type { Types } from "./store";
+import type { Agent, Types } from "./store";
+export const ruleFormats = [
+  { label: "自动识别", value: "auto" },
+  ...["classical", "domain", "ipcidr"].map((value) => ({
+    label: value,
+    value,
+  })),
+];
+
+export function outletOptions(list: Agent[], id?: string | null) {
+  const agents = list.map((a) => ({
+    value: a.id,
+    label:
+      a.name + " · " + (!a.enabled ? "已禁用" : a.online ? "在线" : "离线"),
+    disabled: !a.enabled,
+  }));
+  if (id && !agents.some((a) => a.value === id))
+    agents.push({ value: id, label: "原出口已禁用", disabled: true });
+  return [{ label: "Server", value: "" }, ...agents];
+}
 export const blank = (): Types["RemoteInput"] => ({
   name: "",
   url: "",

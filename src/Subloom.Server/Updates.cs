@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Cronos;
@@ -20,10 +19,18 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
     ILogger<LibraryProfile> builds)
     : BackgroundService
 {
-    private readonly ConcurrentDictionary<Guid, (Guid Id, Guid Owner)> running = new();
-    internal static DateTime? Next(ResourceState r) => string.IsNullOrWhiteSpace(r.Cron) || !r.Enabled ? null :
-        CronExpression.Parse(r.Cron, r.Cron.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length == 6
-            ? CronFormat.IncludeSeconds : CronFormat.Standard).GetNextOccurrence(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(r.Zone));
+    private sealed class Job(Guid owner)
+    {
+        public Guid Owner { get; } = owner;
+        public Guid Id { get; } = Guid.NewGuid();
+        public Task Completion { get; set; } = Task.CompletedTask;
+        public int? Change { get; set; }
+    }
+    private readonly Dictionary<Guid, Job> running = new();
+    internal static DateTime? Next(ResourceState r) => r.Enabled ? Next(r.Cron, r.Zone) : null;
+    internal static DateTime? Next(string? cron, string zone) => string.IsNullOrWhiteSpace(cron) ? null :
+        CronExpression.Parse(cron, cron.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length == 6
+            ? CronFormat.IncludeSeconds : CronFormat.Standard).GetNextOccurrence(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(zone));
 
     internal static Dictionary<string, string[]> Headers(ResourceState r)
     {
@@ -42,15 +49,26 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
         return headers;
     }
 
-    public Guid[] Running(Guid owner, Guid[] ids) =>
-        running.Values.Where(t => t.Owner == owner).Select(t => t.Id).Intersect(ids).ToArray();
-
-    public Guid Start(Guid id, Guid owner, string trigger)
+    public Guid[] Running(Guid owner, Guid[] ids)
     {
-        var task = Guid.NewGuid();
-        var actual = running.GetOrAdd(id, (task, owner)).Id;
-        if (actual == task) _ = Run(id, task, trigger, stopping);
-        return actual;
+        lock (running)
+            return running.Values.Where(t => t.Owner == owner).Select(t => t.Id).Intersect(ids).ToArray();
+    }
+
+    public Guid StartChanged(ResourceState row) => Start(row.Id, row.OwnerId, "设置", row.Change);
+
+    public Guid Start(Guid id, Guid owner, string trigger, int? change = null)
+    {
+        lock (running)
+        {
+            var current = running.GetValueOrDefault(id);
+            // 尚未读取资源的排队任务会使用最新设置。旧请求已经发出时，等它结束再发一次。
+            if (current != null && (change == null || current.Change == null || current.Change >= change))
+                return current.Id;
+            var job = running[id] = new Job(owner);
+            job.Completion = Run(id, job, current?.Completion ?? Task.CompletedTask, trigger, stopping);
+            return job.Id;
+        }
     }
 
     private CancellationToken stopping;
@@ -77,15 +95,23 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
         }
     }
 
-    private async Task Run(Guid id, Guid task, string trigger, CancellationToken ct)
+    private async Task Run(Guid id, Job job, Task previous, string trigger, CancellationToken ct)
     {
         await Task.Yield();
+        var task = job.Id;
         try
         {
+            await previous;
+            lock (running) job.Change = -1;
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<Accounts>();
             var r = await db.Resources.FindAsync([id], ct);
             if (r is not { Enabled: true, Url: not null }) return;
+            lock (running)
+            {
+                if (running[id] != job) return;
+                job.Change = r.Change;
+            }
             await Refresh(db, r, task, trigger, ct);
         }
         catch (DbUpdateConcurrencyException) { logger.LogInformation("资源已变更，丢弃旧任务 {Task}", task); }
@@ -93,7 +119,11 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
         {
             logger.LogError("任务 {Task} 资源 {Resource} 未能提交，原因 {Reason}", task, id, ex.GetBaseException().GetType().Name);
         }
-        finally { running.TryRemove(id, out _); }
+        finally
+        {
+            lock (running)
+                if (running[id] == job) running.Remove(id);
+        }
     }
 
     private async Task Refresh(Accounts db, ResourceState r, Guid task, string trigger, CancellationToken ct)
@@ -158,9 +188,13 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             };
         }
         r.LastCheckAt = DateTime.UtcNow;
-        r.NextFetchAt = Next(r);
         r.Change++;
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        // 拉取期间可以单独修改计划。使用提交时的计划，保留本次有效结果。
+        var plan = await db.Resources.Where(x => x.Id == r.Id).Select(x => new { x.Cron, x.Zone }).SingleOrDefaultAsync(ct);
+        if (plan == null) return;
+        r.NextFetchAt = Next(plan.Cron, plan.Zone);
+        if (plan.Cron == null) r.RetryOnConnect = false;
         if (candidate != null)
         {
             r.LastChangedAt = candidate.Created;

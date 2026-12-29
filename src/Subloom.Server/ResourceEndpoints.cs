@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging;
 using System.Security.Claims;
-using Cronos;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -34,10 +33,10 @@ internal static partial class LibraryEndpoints
         foreach (var kind in new[] { "sources", "rulesets" })
         {
             var source = kind == "sources";
-            api.MapPost("/" + kind + "/remote", (RemoteInput input, ClaimsPrincipal user, Accounts db) =>
-                Configure(db, Owner(user), source, null, input));
-            api.MapPut("/" + kind + "/{id:guid}/remote", (Guid id, RemoteInput input, ClaimsPrincipal user, Accounts db) =>
-                Configure(db, Owner(user), source, id, input));
+            api.MapPost("/" + kind + "/remote", (RemoteInput input, ClaimsPrincipal user, Accounts db,
+                Updates updates, HttpResponse response) => Configure(db, Owner(user), source, null, input, updates, response));
+            api.MapPut("/" + kind + "/{id:guid}/remote", (Guid id, RemoteInput input, ClaimsPrincipal user, Accounts db,
+                Updates updates, HttpResponse response) => Configure(db, Owner(user), source, id, input, updates, response));
             api.MapPost("/" + kind + "/{id:guid}/refresh", async (Guid id, ClaimsPrincipal user, Accounts db, Updates updates) =>
             {
                 var owner = Owner(user);
@@ -46,6 +45,8 @@ internal static partial class LibraryEndpoints
                 return Results.Accepted(value: new { taskId = updates.Start(id, owner, "手动") });
             });
         }
+        api.MapPatch("/resources/remote", (RemotePatch input, ClaimsPrincipal user, Accounts db, Updates updates) =>
+            EditRemote(db, Owner(user), input, updates));
         api.MapPost("/resources/refresh", async (Guid[] ids, Accounts db, ClaimsPrincipal user, Updates updates) =>
         {
             var owner = Owner(user);
@@ -127,33 +128,19 @@ internal static partial class LibraryEndpoints
         });
     }
 
-    private static async Task<IResult> Configure(Accounts db, Guid owner, bool source, Guid? id, RemoteInput input)
+    private static async Task<IResult> Configure(Accounts db, Guid owner, bool source, Guid? id, RemoteInput input,
+        Updates updates, HttpResponse response)
     {
         if (!PublicHttp.ValidUrl(input.Url) || string.IsNullOrWhiteSpace(input.Name))
             return Results.BadRequest("请填写名称和有效的 HTTPS 地址");
+        await using var tx = await db.Database.BeginTransactionAsync();
         var r = id == null ? new ResourceState { Id = Guid.NewGuid(), OwnerId = owner, Source = source }
             : await db.Resources.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == owner && x.Source == source && x.Url != null);
         if (r == null) return Results.NotFound();
         if (input.AgentId != r.AgentId && input.AgentId != null &&
             !await db.Agents.AnyAsync(a => a.Enabled && a.Id == input.AgentId))
             return Results.BadRequest("出口已禁用或不存在");
-        r.Url = input.Url;
-        r.UserAgent = input.UserAgent;
-        r.Headers = input.Headers;
-        r.AgentId = input.AgentId;
-        r.MirrorId = input.MirrorId;
-        r.Format = input.Format;
-        r.Cron = input.Cron;
-        r.Zone = input.Zone;
-        r.ETag = null;
-        r.RetryOnConnect = false;
-        r.Change++;
-        Updates.Headers(r);
-        try { r.NextFetchAt = Updates.Next(r); }
-        catch (Exception ex) when (ex is CronFormatException or TimeZoneNotFoundException or ArgumentException)
-        { return Results.BadRequest("请检查五段或六段 Cron 和时区"); }
-
-        await using var tx = await db.Database.BeginTransactionAsync();
+        var change = ApplyOptions(r, input, r.Enabled);
         if (r.MirrorId is Guid mirrorId)
         {
             if (source) return Results.BadRequest("仅远程规则碎片支持镜像加速");
@@ -173,9 +160,11 @@ internal static partial class LibraryEndpoints
             if (row.Prefix != input.Prefix || row.Name != input.Name) await Invalidate(db, r.Id);
             db.Entry(row).CurrentValues.SetValues(row with { Name = input.Name, Prefix = input.Prefix });
         }
-        else await db.Rulesets.Where(x => x.Id == id).ExecuteUpdateAsync(u => u.SetProperty(x => x.Name, input.Name));
+        else await db.Rulesets.Where(x => x.Id == id && x.Name != input.Name).ExecuteUpdateAsync(u => u.SetProperty(x => x.Name, input.Name));
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+        if (id != null && change.Refresh)
+            response.Headers["X-Refresh-Task"] = updates.StartChanged(r).ToString();
         return Results.Ok(r.Id);
     }
 }

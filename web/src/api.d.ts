@@ -1079,6 +1079,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/resources/remote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RemotePatch"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/resources/refresh": {
         parameters: {
             query?: never;
@@ -2358,6 +2395,17 @@ export interface components {
             format: string;
             /** Format: uuid */
             mirrorId?: null | string;
+        };
+        RemotePatch: {
+            ids: string[];
+            source: boolean;
+            agentId?: null | string;
+            mirrorId?: null | string;
+            format?: null | string;
+            cron?: null | string;
+            zone?: null | string;
+            userAgent?: null | string;
+            enabled?: null | boolean;
         };
         ResourceInput: {
             name: string;

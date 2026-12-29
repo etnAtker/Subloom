@@ -5,6 +5,7 @@ import { useMessage } from "naive-ui";
 import AppSelect from "./AppSelect.vue";
 import ScheduleFields from "./ScheduleFields.vue";
 import { useStore, type Types } from "./store";
+import { outletOptions, ruleFormats } from "./resourceInput";
 const s = useStore();
 const props = defineProps<{
   source: boolean;
@@ -13,17 +14,9 @@ const props = defineProps<{
 }>();
 const message = useMessage();
 const form = defineModel<Types["RemoteInput"]>({ required: true });
-const agentOptions = computed(() => {
-  const agents = s.agents.map((a) => ({
-    value: a.id,
-    label: a.name + " · " + (!a.enabled ? "已禁用" : a.online ? "在线" : "离线"),
-    disabled: !a.enabled,
-  }));
-  const id = form.value.agentId;
-  if (id && !agents.some((a) => a.value === id))
-    agents.push({ value: id, label: "原出口已禁用", disabled: true });
-  return [{ label: "Server", value: "" }, ...agents];
-});
+const agentOptions = computed(() =>
+  outletOptions(s.agents, form.value.agentId),
+);
 const url = computed(() => props.url ?? form.value.url);
 const options = computed(() =>
   s.mirrors.filter((m) => props.common || rewrite(url.value, m)),
@@ -63,12 +56,7 @@ watch(url, () => {
       v-if="!source"
       v-model="form.format"
       label="规则格式"
-      :options="[
-        { label: '自动识别', value: 'auto' },
-        'classical',
-        'domain',
-        'ipcidr',
-      ]"
+      :options="ruleFormats"
     />
     <ScheduleFields v-model="form" />
   </div>

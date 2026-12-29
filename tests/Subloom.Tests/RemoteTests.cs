@@ -21,11 +21,13 @@ public class RemoteTests
 {
     private sealed class HeldRequest : HttpMessageHandler
     {
+        public readonly List<string> Paths = [];
         public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            if (request.RequestUri!.AbsolutePath == "/hold")
+            Paths.Add(request.RequestUri!.AbsolutePath);
+            if (request.RequestUri.AbsolutePath == "/hold")
             {
                 Started.TrySetResult();
                 await Release.Task.WaitAsync(ct);
@@ -80,10 +82,46 @@ public class RemoteTests
         Assert.Contains((await a.GetFromJsonAsync<TaskLog[]>("/api/tasks"))!, t => t.Id == id && t.Error == null);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditDuringRefreshKeepsValidResultAndQueuesOnlyChangedRequest(bool changeUrl)
+    {
+        var handler = new HeldRequest();
+        using var http = new PublicHttp(new Limits(), handler);
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(http)));
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var input = new RemoteInput("规则", "https://example.org/hold");
+        var id = await Create(client, "rulesets/remote", input);
+        var edit = $"/api/rulesets/{id}/remote";
+        var started = await client.PostAsync($"/api/rulesets/{id}/refresh", null);
+        var task = (await started.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("taskId").GetGuid();
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        if (changeUrl)
+        {
+            input = input with { Url = "https://example.org/new" };
+            var changed = await client.PutAsJsonAsync(edit, input);
+            task = Guid.Parse(changed.EnsureSuccessStatusCode().Headers.GetValues("X-Refresh-Task").Single());
+        }
+        var plan = await client.PutAsJsonAsync(edit, input with { Cron = "0 0 1 1 *" });
+        Assert.False(plan.EnsureSuccessStatusCode().Headers.Contains("X-Refresh-Task"));
+        Assert.Equal(["/hold"], handler.Paths);
+        handler.Release.SetResult();
+        Assert.Null((await WaitForTask(client, task)).Error);
+        Assert.Equal(changeUrl ? ["/hold", "/new"] : ["/hold"], handler.Paths);
+        Assert.Single((await client.GetFromJsonAsync<TaskLog[]>("/api/tasks"))!);
+        var state = (await client.GetFromJsonAsync<JsonElement>("/api/resources"))[0].GetProperty("settings");
+        Assert.Equal(1, state.GetProperty("nextFetchAt").GetDateTime().DayOfYear);
+    }
+
     [Fact]
     public async Task DisabledOutletCanBeRetainedButNotAssigned()
     {
-        await using var app = AccountTests.Start();
+        using var http = new PublicHttp(new Limits(), new HeldRequest());
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(http)));
         using var client = app.CreateClient();
         await Login(client, new("admin", "admin-test"));
         var created = await client.PostAsJsonAsync("/api/agents", new AgentInput("出口"));
@@ -95,7 +133,8 @@ public class RemoteTests
         (await client.PutAsJsonAsync(edit, remote with { Name = "改名" })).EnsureSuccessStatusCode();
         Assert.Equal("Agent 离线", (await RefreshResource(client, $"rulesets/{id}")).Error);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sources/remote", remote)).StatusCode);
-        (await client.PutAsJsonAsync(edit, remote with { AgentId = null })).EnsureSuccessStatusCode();
+        var changed = await client.PutAsJsonAsync(edit, remote with { AgentId = null });
+        await WaitForTask(client, Guid.Parse(changed.EnsureSuccessStatusCode().Headers.GetValues("X-Refresh-Task").Single()));
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(edit, remote)).StatusCode);
     }
 
@@ -125,6 +164,11 @@ public class RemoteTests
     {
         var response = await a.PostAsync($"/api/{resource}/refresh", null);
         var task = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("taskId").GetGuid();
+        return await WaitForTask(a, task);
+    }
+
+    internal static async Task<TaskLog> WaitForTask(HttpClient a, Guid task)
+    {
         for (int i = 0; i < 100; i++)
         {
             var logs = await a.GetFromJsonAsync<TaskLog[]>("/api/tasks");
@@ -208,8 +252,9 @@ public class RemoteTests
         await Login(a, new("user", "test-12345"));
         Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync("/api/sources/remote",
             new RemoteInput("不安全", "http://example.org/"))).StatusCode);
-        var src = await Create(a, "sources/remote", new RemoteInput("上游", upstreamUrl,
-            Headers: "X-Test: first\nX-Test: second", Cron: "0 0 0 1 1 *"));
+        var source = new RemoteInput("上游", upstreamUrl,
+            Headers: "X-Test: first\nX-Test: second", Cron: "0 0 0 1 1 *");
+        var src = await Create(a, "sources/remote", source);
         Task<TaskLog> Refresh() => RefreshResource(a, $"sources/{src}");
         var mirror = await Create(a, "mirrors", new MirrorInput("本地镜像", "https://", upstreamUrl + "/mirror/https://"));
         var remote = await Create(a, "rulesets/remote", new RemoteInput("镜像规则", "https://example.org/a.list?ref=main",
@@ -217,6 +262,9 @@ public class RemoteTests
         Assert.Equal("快照", (await RefreshResource(a, $"rulesets/{remote}")).Stage);
         Assert.Equal("快照", (await Refresh()).Stage);
         Assert.Equal("clash.meta/v1.19.36", receivedUserAgent);
+        var updatedPlan = await a.PutAsJsonAsync($"/api/sources/{src}/remote",
+            source with { Cron = "30 5 1 1 *", Zone = "Asia/Shanghai" });
+        Assert.False(updatedPlan.EnsureSuccessStatusCode().Headers.Contains("X-Refresh-Task"));
         var rule = await Create(a, "rulesets", new ResourceInput("默认", "MATCH"));
         var profile = Document(src, rule) with
         {

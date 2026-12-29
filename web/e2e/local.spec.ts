@@ -700,6 +700,62 @@ test("远程订阅保留复杂计划，支持选择时区和每天定时", async
   await expect(frequency).toContainText("每天");
   await expect(zone).toContainText("Asia/Shanghai");
 });
+test("批量编辑订阅源，跨搜索结果选择并仅更新计划", async ({ page }) => {
+  const click = actions(page);
+  const { csrf } = await (await page.request.get("/api/auth/session")).json();
+  for (const [name, zone] of [
+    ["甲订阅", "UTC"],
+    ["乙订阅", "Asia/Shanghai"],
+  ]) {
+    const response = await page.request.post("/api/sources/remote", {
+      headers: { "X-CSRF": csrf },
+      data: { name, url: "https://example.invalid/test", zone },
+    });
+    expect(response.ok()).toBeTruthy();
+  }
+  await page.reload();
+  await click("订阅源");
+  await click("批量编辑");
+  const modal = page.locator(".batch-edit");
+  const query = modal.getByPlaceholder("搜索名称");
+  await query.fill("甲订阅");
+  await modal.getByText("全选搜索结果").click();
+  await query.fill("乙订阅");
+  await modal.getByText("乙订阅").click();
+  await expect(modal).toContainText("已选 2");
+  await expect(modal).not.toContainText("规则格式");
+  await expect(modal).not.toContainText("镜像加速");
+  await expect(
+    modal.locator(".change").filter({ hasText: "时区" }),
+  ).toContainText("多个值");
+  await modal.getByText("更新计划", { exact: true }).click();
+  await modal.locator('.n-select[aria-label="更新计划"]').click();
+  await page
+    .locator(".n-base-select-option")
+    .getByText("每周", { exact: true })
+    .click();
+  await modal.getByText("周五").click();
+  await expect(modal).toContainText("修改 2 项 · 重新拉取 0 项");
+  const timezone = modal.getByRole("checkbox", { name: "时区" });
+  await timezone.click();
+  await expect(modal.getByRole("button", { name: "应用修改" })).toBeDisabled();
+  await timezone.click();
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect(await modal.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === "PATCH" && r.url().endsWith("/resources/remote"),
+  );
+  await click("应用修改");
+  const res = await saved;
+  expect(res.request().postDataJSON()).toEqual({
+    ids: expect.any(Array),
+    source: true,
+    cron: "0 0 * * 1,5",
+  });
+  expect((await res.json()).tasks).toEqual({});
+  await expect(modal).toBeHidden();
+});
 test("从列表删除未发布配置", async ({ page }) => {
   const click = actions(page);
   await click("新建配置");
@@ -778,23 +834,27 @@ test("镜像预览、批量匹配、切换与删除", async ({ page }) => {
   await expect(page.getByLabel("镜像加速")).toContainText("不使用");
   await click("取消");
   await click("确认");
-  await click("批量设置镜像");
-  const modal = page.locator(".n-modal");
-  await modal.getByLabel("镜像加速").click();
+  await click("批量编辑");
+  const modal = page.locator(".batch-edit");
+  for (const name of ["first", "second", "third"])
+    await modal.getByText(name, { exact: true }).click();
+  await modal.getByText("镜像加速", { exact: true }).click();
+  await modal.locator('.n-select[aria-label="镜像加速"]').click();
   await option("自建镜像");
-  await expect(modal.locator(".mirror-list")).toContainText("second");
-  await expect(modal.locator(".mirror-list")).not.toContainText("third");
-  await modal.getByText("全选").click();
-  await click("应用设置");
+  await modal.getByText(/1 项不匹配/).click();
+  await expect(modal.locator("details")).toContainText("third");
+  await expect(modal).toContainText("修改 1 项 · 重新拉取 1 项");
+  await click("应用修改");
   await expect(
     page.locator(".resource-item").filter({ hasText: "自建镜像" }),
   ).toHaveCount(2);
-  await click("批量设置镜像");
-  await expect(modal.getByRole("button", { name: "应用设置" })).toBeDisabled();
-  await modal.getByLabel("镜像加速").click();
-  await option("清除镜像");
+  await click("批量编辑");
+  await expect(modal.getByRole("button", { name: "应用修改" })).toBeDisabled();
   await modal.getByText("second", { exact: true }).click();
-  await click("应用设置");
+  await modal.getByText("镜像加速", { exact: true }).click();
+  await modal.locator('.n-select[aria-label="镜像加速"]').click();
+  await option("清除镜像");
+  await click("应用修改");
   await expect(
     page.locator(".resource-item").filter({ hasText: "自建镜像" }),
   ).toHaveCount(1);
