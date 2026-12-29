@@ -11,7 +11,7 @@
 | `name` | 空 | 草稿外层的配置名称，必填。用于列表和下载文件名 |
 | `version` | `0` | 草稿外层的并发版本。修改已有配置时使用服务端返回值 |
 | `schemaVersion` | `1` | 构建只接受 1 |
-| `baseYaml` | [默认预设](../../web/src/default.yaml) | 字符串，空白等同空对象。只能有一份 YAML 映射 |
+| `baseYaml` | [默认预设](../../web/src/features/profiles/default.yaml) | 字符串，空白等同空对象。只能有一份 YAML 映射 |
 | `overrideYaml` | 空字符串 | 同样要求映射，合并方式见下文 |
 | `sourceIds` | 当前可见的全部订阅源 ID | 新建时取一次，后续新增来源需另行勾选。禁用项在构建时排除 |
 | `collections` | `[]` | 节点集合，按 `inputs` 顺序展开 |
@@ -121,4 +121,4 @@ dns:
 
 已用为上传加下载，两项都要有值。剩余还需要总量，最低为 0。展示单位为 GiB，最多两位小数。到期时间按 UTC 显示，剩余天数在构建时向上取整，最低为 0。信息行以 `127.0.0.1:1` 的 SOCKS5 占位节点呈现，不可用于代理流量。展示行重名时会追加编号。没有可展示的行时，不输出信息组，也不占用组名。
 
-依据见[表单初值](../../web/src/ProfileStudio.vue)、[批量创建](../../web/src/profileSetup.ts)、[策略参数](../../web/src/GroupOptions.vue)、[数据结构](../../src/Subloom.Core/Configuration.cs)、[合并](../../src/Subloom.Core/YamlConfig.cs)、[节点选择](../../src/Subloom.Core/NodeSelection.cs)、[构建](../../src/Subloom.Core/ProfileBuilder.cs)和[统计](../../src/Subloom.Core/SubscriptionInfo.cs)。
+依据见[表单初值](../../web/src/features/profiles/ProfileStudio.vue)、[批量创建](../../web/src/features/profiles/profileSetup.ts)、[策略参数](../../web/src/features/profiles/nodes/GroupOptions.vue)、[数据结构](../../src/Subloom.Core/Configuration.cs)、[合并](../../src/Subloom.Core/YamlConfig.cs)、[节点选择](../../src/Subloom.Core/NodeSelection.cs)、[构建](../../src/Subloom.Core/ProfileBuilder.cs)和[统计](../../src/Subloom.Core/SubscriptionInfo.cs)。

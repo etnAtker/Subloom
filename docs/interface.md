@@ -33,4 +33,4 @@
 
 格式化使用两空格缩进，不按固定行宽折行。空内容保持原样。点击语法错误提示可定位到相应行列。有语法错误时格式化保留原文。保存不会自动格式化。语法正确后仍需使用“预览 YAML”检查配置引用、组成员和规则顺序。
 
-实现见[管理端入口](../web/src/App.vue)、[配置编辑](../web/src/ProfileStudio.vue)、[内容预览](../web/src/ContentPreview.vue)、[YAML 编辑器](../web/src/YamlEditor.vue)和[格式化逻辑](../web/src/yamlDocument.ts)。
+实现见[管理端入口](../web/src/App.vue)、[配置编辑](../web/src/features/profiles/ProfileStudio.vue)、[内容预览](../web/src/components/ContentPreview.vue)、[YAML 编辑器](../web/src/components/YamlEditor.vue)和[格式化逻辑](../web/src/components/yamlDocument.ts)。

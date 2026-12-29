@@ -29,10 +29,10 @@
 | 变更范围 | 至少核对 | 主要同步页 |
 | --- | --- | --- |
 | 启动和发布 | [脚本](../../run.ps1)、[Host](../../src/Subloom.Host/)、[Dockerfile](../../Dockerfile)、[Compose](../../deploy/)、[CI](../../.github/workflows/ci.yml) | 入门、部署、运行参数、开发 |
-| 输入和更新 | [资源表单](../../web/src/ResourceView.vue)、[导入](../../src/Subloom.Core/Imports.cs)、[请求](../../src/Subloom.Contracts/Fetch.cs)、[调度](../../src/Subloom.Server/Updates.cs) | 资源操作、资源参数、输入格式、排错 |
-| 配置和发布 | [初值](../../web/src/ProfileStudio.vue)、[预设](../../web/src/default.yaml)、[构建](../../src/Subloom.Core/ProfileBuilder.cs)、[重建](../../src/Subloom.Server/BuildLifecycle.cs) | 编排、配置字段、入门、原理 |
-| 权限和接口 | [路由](../../src/Subloom.Server/)、开发环境 OpenAPI、[生成类型](../../web/src/api.d.ts)、实际响应 | 账户与共享、接口、脚本示例 |
-| 持久化和回收 | [实体](../../src/Subloom.Server/Library.cs)、[约束](../../src/Subloom.Server/Accounts.cs)、[迁移](../../src/Subloom.Server/Migrations/)、[清理](../../src/Subloom.Server/Maintenance.cs) | 数据存储、保留策略、恢复 |
+| 输入和更新 | [资源表单](../../web/src/features/resources/ResourceView.vue)、[导入](../../src/Subloom.Core/Imports.cs)、[请求](../../src/Subloom.Contracts/Transport/PublicHttp.cs)、[调度](../../src/Subloom.Server/Background/UpdateScheduler.cs) | 资源操作、资源参数、输入格式、排错 |
+| 配置和发布 | [初值](../../web/src/features/profiles/ProfileStudio.vue)、[预设](../../web/src/features/profiles/default.yaml)、[构建](../../src/Subloom.Core/ProfileBuilder.cs)、[重建](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs) | 编排、配置字段、入门、原理 |
+| 权限和接口 | [路由](../../src/Subloom.Server/Api/)、开发环境 OpenAPI、[生成类型](../../web/src/api/api.d.ts)、实际响应 | 账户与共享、接口、脚本示例 |
+| 持久化和回收 | [实体](../../src/Subloom.Server/Persistence/Entities/)、[约束](../../src/Subloom.Server/Persistence/Configurations/)、[迁移](../../src/Subloom.Server/Migrations/)、[清理](../../src/Subloom.Server/Services/Maintenance/MaintenanceService.cs) | 数据存储、保留策略、恢复 |
 | 交互和文案 | [页面组件](../../web/src/)、[浏览器用例](../../web/e2e/local.spec.ts)、实际显示文本 | 功能清单、界面操作、相关教程和指南 |
 
 ## 写作约定

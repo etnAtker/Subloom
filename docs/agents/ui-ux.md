@@ -20,7 +20,7 @@
 
 ## 视觉基线
 
-使用 [AppProviders.vue](../../web/src/AppProviders.vue) 的 Naive UI 主题和 [style.css](../../web/src/style.css) 的语义变量。组件内优先复用变量。抽屉、弹窗和下拉层可能挂在页面根部之外，颜色和字号不要只依赖父容器继承。
+使用 [AppProviders.vue](../../web/src/AppProviders.vue) 的 Naive UI 主题和 [style.css](../../web/src/styles/style.css) 的语义变量。组件内优先复用变量。抽屉、弹窗和下拉层可能挂在页面根部之外，颜色和字号不要只依赖父容器继承。
 
 | 项目 | 统一取值 |
 | --- | --- |
@@ -38,14 +38,14 @@
 | 用途 | 优先复用 | 约束 |
 | --- | --- | --- |
 | 字符串、数字、日期、开关选择 | `NInput`、`NInputNumber`、`NDatePicker`、`NCheckbox`、`NRadioGroup` | 使用持久标签。数字标单位，布尔选项与相邻字段对齐 |
-| 单选或下拉菜单 | [AppSelect](../../web/src/AppSelect.vue)、`NSelect`、`NDropdown` | 单击即可选中。紧凑模式保留可访问名称。不要用可点击的外层标签重复触发下拉框 |
-| 操作和图标 | `NButton`、[IconButton](../../web/src/IconButton.vue)、Lucide 图标 | 使用动词。图标按钮提供与对象对应的名称，不能只靠鼠标悬停说明 |
-| 排序和选择 | [SortList](../../web/src/SortList.vue)、[MemberOrder](../../web/src/MemberOrder.vue)、[顺序逻辑](../../web/src/order.ts) | 拖动只从手柄开始，保留上移、下移、移除。首尾禁用不可执行的方向 |
-| 弹窗、抽屉、折叠 | `NModal`、`NDrawer`、[DisclosureItem](../../web/src/DisclosureItem.vue) | 选择和预览用弹窗，持续管理用抽屉。只折叠次要内容 |
-| 内容与历史 | [ContentPreview](../../web/src/ContentPreview.vue)、[HistoryList](../../web/src/HistoryList.vue) | 复用筛选、复制、空态和分页。切换对象时清除上一对象的详情 |
-| 授权和链接 | [SharePanel](../../web/src/SharePanel.vue)、[DistributionDrawer](../../web/src/DistributionDrawer.vue) | 明确授权范围，默认隐藏完整地址，复制失败时允许手动复制 |
-| 提示和确认 | `NTag`、`NAlert`、`NEmpty`、`useMessage`、[useConfirm](../../web/src/useConfirm.ts) | 操作成功短时提示。错误留在可处理的位置。页面内不用浏览器原生确认框 |
-| YAML | [YamlEditor](../../web/src/YamlEditor.vue) 和[统一高亮](../../web/src/yamlTheme.ts) | 节点、基础和覆写保持同一亮色主题、工具栏和[快捷键](../interface.md)。不在保存时静默格式化 |
+| 单选或下拉菜单 | [AppSelect](../../web/src/components/AppSelect.vue)、`NSelect`、`NDropdown` | 单击即可选中。紧凑模式保留可访问名称。不要用可点击的外层标签重复触发下拉框 |
+| 操作和图标 | `NButton`、[IconButton](../../web/src/components/IconButton.vue)、Lucide 图标 | 使用动词。图标按钮提供与对象对应的名称，不能只靠鼠标悬停说明 |
+| 排序和选择 | [SortList](../../web/src/components/SortList.vue)、[MemberOrder](../../web/src/features/profiles/nodes/MemberOrder.vue)、[顺序逻辑](../../web/src/features/profiles/order.ts) | 拖动只从手柄开始，保留上移、下移、移除。首尾禁用不可执行的方向 |
+| 弹窗、抽屉、折叠 | `NModal`、`NDrawer`、[DisclosureItem](../../web/src/components/DisclosureItem.vue) | 选择和预览用弹窗，持续管理用抽屉。只折叠次要内容 |
+| 内容与历史 | [ContentPreview](../../web/src/components/ContentPreview.vue)、[HistoryList](../../web/src/components/HistoryList.vue) | 复用筛选、复制、空态和分页。切换对象时清除上一对象的详情 |
+| 授权和链接 | [SharePanel](../../web/src/features/sharing/SharePanel.vue)、[DistributionDrawer](../../web/src/features/distribution/DistributionDrawer.vue) | 明确授权范围，默认隐藏完整地址，复制失败时允许手动复制 |
+| 提示和确认 | `NTag`、`NAlert`、`NEmpty`、`useMessage`、[useConfirm](../../web/src/composables/useConfirm.ts) | 操作成功短时提示。错误留在可处理的位置。页面内不用浏览器原生确认框 |
+| YAML | [YamlEditor](../../web/src/components/YamlEditor.vue) 和[统一高亮](../../web/src/components/yamlTheme.ts) | 节点、基础和覆写保持同一亮色主题、工具栏和[快捷键](../interface.md)。不在保存时静默格式化 |
 
 导航、语义化表单、拖动手柄、代码编辑器和全屏容器可保留有明确用途的原生元素。新增通用表单控件先查已有封装。避免在全局用裸 `button`、`input`、`label` 或通配后代选择器覆盖组件内部布局。
 
@@ -74,7 +74,7 @@
 
 ## 验收清单
 
-沿用桌面完整导航（≥ 1200 px）、紧凑侧栏（992–1199 px）、图标侧栏（768–991 px）和顶部导航（< 768 px）。分栏还要考虑扣除侧栏后的可用空间。先看 [资源布局](../../web/src/resources.css) 和[配置布局](../../web/src/studio.css)。
+沿用桌面完整导航（≥ 1200 px）、紧凑侧栏（992–1199 px）、图标侧栏（768–991 px）和顶部导航（< 768 px）。分栏还要考虑扣除侧栏后的可用空间。先看 [资源布局](../../web/src/features/resources/resources.css) 和[配置布局](../../web/src/features/profiles/studio.css)。
 
 - [ ] 覆盖 375、768、820、1024、1061、1440 px，检查缩放和窗口宽度变化。导航短词不拆行，当前分区标记对齐，操作不会被固定栏遮挡。
 - [ ] 检查空列表、单条、多条、长名称、同名项、权限受限、禁用、加载、失败、部分成功和未保存状态。入口位置稳定，错误后可继续。

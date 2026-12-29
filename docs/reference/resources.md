@@ -74,4 +74,4 @@ URL 中的用户名和密码会转为 Basic 认证，显式 `Authorization` 优�
 
 **镜像能看到路径和查询参数。** 自定义令牌字段和路径中的秘密未必能识别。使用镜像时，自定义请求头只转发上面列出的四种公开头。拉取失败保留有效快照，不自动改用原站。复制远程规则会保留镜像选择。
 
-实现见 [资源接口](../../src/Subloom.Server/ResourceEndpoints.cs)、[更新任务](../../src/Subloom.Server/Updates.cs)、[镜像](../../src/Subloom.Server/Mirrors.cs)、[出口请求](../../src/Subloom.Contracts/Fetch.cs)和[表单默认值](../../web/src/resourceInput.ts)。
+实现见 [资源接口](../../src/Subloom.Server/Api/ResourceEndpoints.cs)、[更新任务](../../src/Subloom.Server/Services/Resources/ResourceUpdateService.cs)、[镜像](../../src/Subloom.Server/Services/Resources/MirrorService.cs)、[出口请求](../../src/Subloom.Contracts/Transport/PublicHttp.cs)和[表单默认值](../../web/src/features/resources/resourceInput.ts)。

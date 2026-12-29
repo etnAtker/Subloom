@@ -48,4 +48,4 @@ Server 在 `DATA_DIR` 下维护一份 SQLite 数据库，启用外键检查，�
 
 Agent 凭据只存哈希。订阅令牌由 32 个随机字节经 Base64URL 编码生成，数据库保留可读取的值。上游地址、请求头、节点内容及成品也可能含有秘密。保护数据库、备份和密钥目录的读取权限。
 
-结构依据见[实体](../../src/Subloom.Server/Library.cs)、[约束](../../src/Subloom.Server/Accounts.cs)、[迁移快照](../../src/Subloom.Server/Migrations/AccountsModelSnapshot.cs)、[快照存储](../../src/Subloom.Server/SnapshotStorage.cs)和[清理逻辑](../../src/Subloom.Server/Maintenance.cs)。
+结构依据见[数据库上下文](../../src/Subloom.Server/Persistence/SubloomDbContext.cs)、[实体](../../src/Subloom.Server/Persistence/Entities/)、[约束](../../src/Subloom.Server/Persistence/Configurations/)、[迁移快照](../../src/Subloom.Server/Migrations/AccountsModelSnapshot.cs)、[快照存储](../../src/Subloom.Server/Persistence/SnapshotStorage.cs)和[清理逻辑](../../src/Subloom.Server/Services/Maintenance/MaintenanceService.cs)。

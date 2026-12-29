@@ -71,4 +71,4 @@ flowchart LR
 
 ## 实现入口
 
-[启动](../../src/Subloom.Host/Program.cs) · [Agent 连接](../../src/Subloom.Server/Agents.cs) · [Agent 工作进程](../../src/Subloom.Agent/AgentHost.cs) · [更新](../../src/Subloom.Server/Updates.cs) · [依赖与重建](../../src/Subloom.Server/BuildLifecycle.cs) · [构建器](../../src/Subloom.Core/ProfileBuilder.cs) · [发布与下载](../../src/Subloom.Server/LibraryEndpoints.cs)
+[启动](../../src/Subloom.Host/Program.cs) · [Agent 连接](../../src/Subloom.Server/Agents/AgentHub.cs) · [Agent 工作进程](../../src/Subloom.Agent/AgentWorker.cs) · [更新](../../src/Subloom.Server/Services/Resources/ResourceUpdateService.cs) · [依赖与重建](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs) · [构建器](../../src/Subloom.Core/ProfileBuilder.cs) · [发布](../../src/Subloom.Server/Services/Profiles/ProfileService.cs) · [下载](../../src/Subloom.Server/Services/Distribution/DistributionService.cs)

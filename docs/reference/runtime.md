@@ -76,4 +76,4 @@ Server 在 `logs/` 下按天和大小滚动。`subloom-日期.log` 接收通过�
 
 Server 启动后每隔一天清理一次。管理员也可点“立即清理”。当前成品、已发布版本、保留成品依赖的版本与快照、资源当前快照都受保护。实际数量可超过设置值。已删除资源留下且不再引用的快照不按保留份数保留。数据库备份需另行管理。
 
-实现见 [启动入口](../../src/Subloom.Host/Program.cs)、[日志](../../src/Subloom.Host/Diagnostics.cs)、[请求限制](../../src/Subloom.Contracts/Fetch.cs)、[Agent](../../src/Subloom.Agent/AgentHost.cs)、[Server 配置](../../src/Subloom.Server/ServerSetup.cs)和[清理任务](../../src/Subloom.Server/Maintenance.cs)。
+实现见 [启动入口](../../src/Subloom.Host/Program.cs)、[日志](../../src/Subloom.Host/Diagnostics.cs)、[请求限制](../../src/Subloom.Contracts/Transport/Limits.cs)、[Agent](../../src/Subloom.Agent/AgentWorker.cs)、[Server 配置](../../src/Subloom.Server/ServerSetup.cs)和[清理任务](../../src/Subloom.Server/Background/MaintenanceWorker.cs)。

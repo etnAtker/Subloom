@@ -27,5 +27,6 @@
 
 ## 维护指南
 
+- 新增模块、调整依赖或查找业务入口时，参阅[代码组织指南](docs/agents/code-organization.md)。
 - 编写或核对 README、用户手册、接口和部署文档时，参阅[文档维护指南](docs/agents/documentation.md)。
 - 新增或调整页面、交互、组件和界面文案时，参阅 [UI/UX 设计指南](docs/agents/ui-ux.md)。

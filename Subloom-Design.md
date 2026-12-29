@@ -220,7 +220,7 @@ DisplayName = Source.NamePrefix + OriginalName
 }
 ```
 
-新建配置使用一份[内置基础 YAML](web/src/default.yaml)，由[参考模板](https://gist.etnatker.top/etnatker/720ba34f5c194548871f78e2b23773fa/raw/HEAD/template.yaml)精简而来。编辑已有配置时沿用其内容。恢复默认前确认替换已有内容，覆写区不受影响。
+新建配置使用一份[内置基础 YAML](web/src/features/profiles/default.yaml)，由[参考模板](https://gist.etnatker.top/etnatker/720ba34f5c194548871f78e2b23773fa/raw/HEAD/template.yaml)精简而来。编辑已有配置时沿用其内容。恢复默认前确认替换已有内容，覆写区不受影响。
 
 基础 YAML 直接保留 Mihomo 原生设置。保护顶层 proxies、proxy-groups、rules，基础和覆写均不能写入或间接删除它们。对象递归合并，标量和数组整体替换。`+key` 在数组头部插入，`key+` 向尾部追加，`-key` 删除字段。仅覆写区解析操作符，类型不符给出字段路径。无变量、表达式或可执行脚本。
 

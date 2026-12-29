@@ -1,6 +1,6 @@
 # 构建、联调和运行测试
 
-[文档目录](../README.md) · [部署](../operations.md) · [验证范围](../reference/verification.md)
+[文档目录](../README.md) · [代码组织](../agents/code-organization.md) · [部署](../operations.md) · [验证范围](../reference/verification.md)
 
 ## 准备环境
 
@@ -43,7 +43,7 @@ dotnet run --project src/Subloom.Host -- server --urls http://127.0.0.1:5080
 bun run --cwd web dev
 ```
 
-[Vite 配置](../../web/vite.config.ts)将 `/api` 和 `/sub` 转发到 `http://127.0.0.1:5080`。Agent 应连接后端。开发环境提供 [OpenAPI](http://localhost:5080/openapi/v1.json)。后端接口变动后可在另一终端执行 `bun run --cwd web api` 写入 `web/src/api.d.ts`。检查生成差异，避免手改生成文件。
+[Vite 配置](../../web/vite.config.ts)将 `/api` 和 `/sub` 转发到 `http://127.0.0.1:5080`。Agent 应连接后端。开发环境提供 [OpenAPI](http://localhost:5080/openapi/v1.json)。后端接口变动后可在另一终端执行 `bun run --cwd web api` 写入 `web/src/api/api.d.ts`。检查生成差异，避免手改生成文件。
 
 ## 运行检查
 

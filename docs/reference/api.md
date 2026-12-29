@@ -134,4 +134,4 @@
 
 任务和访问日志的负偏移按零处理，超界条数会截到允许范围。管理端每页显示 20 条。`/hub/agent` 使用 SignalR、MessagePack 和独立 Bearer 凭据，不采用上面的 JSON 管理接口。
 
-路由依据见 [Server 模块](../../src/Subloom.Server/)和[生成的前端类型](../../web/src/api.d.ts)。
+路由依据见 [Server 路由](../../src/Subloom.Server/Api/)和[生成的前端类型](../../web/src/api/api.d.ts)。

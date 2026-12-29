@@ -12,7 +12,7 @@
 | [首次发布](../tutorial/first-subscription.md) | 使用教程中的 YAML 初始化管理员、建源、按来源建集合、加入 PROXY、添加 MATCH、预览、发布、建链接。下载为 200，携带匹配的 ETag 再请求为 304 |
 | [PowerShell 会话](../how-to/api.md) | 测试凭据替代交互输入，登录、刷新防伪令牌、预览和退出成功 |
 | 输入示例 | [覆写](profile.md)和[本地规则](../compatibility.md)通过预览接口检查。使用 Cronos 核对[更新计划](resources.md#定时拉取)的间隔、每周多选、闰年月底和缺少指定日期的月份 |
-| 后端 | Windows 下 `dotnet test -c Release` 通过 65 项，覆盖批量编辑、拉取期间修改设置、条件请求、规则过滤、原始行号、导入提示、快照保留、订阅拉取的 User-Agent 优先级、出口排队、任务查询、部分节点预览、撤权草稿和反代客户端 IP。EF Core 检查未发现待迁移的模型差异 |
+| 后端 | Windows 下 `dotnet test -c Release` 通过 67 项，覆盖服务层资源权限、吊销链接清理、批量编辑、拉取期间修改设置、条件请求、规则过滤、原始行号、导入提示、快照保留、订阅拉取的 User-Agent 优先级、出口排队、任务查询、部分节点预览、撤权草稿和反代客户端 IP。EF Core 检查未发现待迁移的模型差异。独立检出验证了 7 次迁移后的 SQLite 结构和 65 个 OpenAPI 操作 |
 | 前端 | 模板和 ESLint、类型检查通过，Vitest 通过 18 项，Edge 端到端测试通过 15 项，包括计划切换时的字段宽度、跨搜索结果选择和镜像部分匹配 |
 | 开发模式 | 后端 5080 与 Vite 联调，首页和代理会话请求均为 200。重新生成的 `api.d.ts` 与仓库文件一致 |
 | 数据恢复 | 在线备份与对应密钥恢复至独立目录。重新登录成功，原链接返回 200，正文可找到教程节点。SQLite 完整性和外键检查通过 |
@@ -26,7 +26,7 @@
 
 - [导入](../../tests/Subloom.Tests/ImportTests.cs)、[节点选择](../../tests/Subloom.Tests/SelectionTests.cs)和[构建](../../tests/Subloom.Tests/BuildTests.cs)检查解析和输出，未调用外部代理内核。
 - [远程更新](../../tests/Subloom.Tests/RemoteTests.cs)、[镜像](../../tests/Subloom.Tests/MirrorTests.cs)及 [Agent 测试](../../tests/Subloom.Tests/AgentTests.cs)使用受控环境验证请求、失败保留和连接行为。
-- [迁移](../../tests/Subloom.Tests/MigrationTests.cs)、[账户](../../tests/Subloom.Tests/AccountTests.cs)、[共享](../../tests/Subloom.Tests/SharingTests.cs)、[资源](../../tests/Subloom.Tests/LibraryTests.cs)和[日志](../../tests/Subloom.Tests/LoggingTests.cs)覆盖相应服务逻辑。
+- [业务服务](../../tests/Subloom.Tests/ServiceTests.cs)、[迁移](../../tests/Subloom.Tests/MigrationTests.cs)、[账户](../../tests/Subloom.Tests/AccountTests.cs)、[共享](../../tests/Subloom.Tests/SharingTests.cs)、[资源](../../tests/Subloom.Tests/LibraryTests.cs)和[日志](../../tests/Subloom.Tests/LoggingTests.cs)覆盖相应服务逻辑。
 - [浏览器测试](../../web/e2e/local.spec.ts)覆盖发布、前缀变更、链接吊销和删除、批量操作、共享等场景。接口索引与本机 OpenAPI 对照，覆盖 65 个方法与路径组合。并未逐项人工发送所有请求。
 
 ## 未验证
