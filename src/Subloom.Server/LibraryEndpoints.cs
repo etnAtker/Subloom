@@ -202,12 +202,14 @@ internal static partial class LibraryEndpoints
     {
         var owner = Owner(user);
         if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("请填写配置名称");
-        if ((await Missing(db, owner, References(input.Document))).Length > 0)
-            return Results.BadRequest("请替换未获授权的依赖");
         var p = input.Id == null ? new LibraryProfile { OwnerId = owner, Name = input.Name, Draft = "" }
             : await db.Profiles.SingleOrDefaultAsync(x => x.Id == input.Id && x.OwnerId == owner);
         if (p == null) return Results.NotFound();
         if (input.Version != p.Version) return Results.Conflict();
+        var existing = input.Id == null ? [] : References(JsonSerializer.Deserialize<Profile>(p.Draft)!);
+        var added = References(input.Document).Except(existing).ToArray();
+        if (added.Length > 0 && (await Missing(db, owner, added)).Length > 0)
+            return Results.BadRequest("不能新增未获授权的依赖");
         if (input.Id == null) db.Profiles.Add(p);
         p.Version++;
         p.Name = input.Name;

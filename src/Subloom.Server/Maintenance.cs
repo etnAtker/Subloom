@@ -127,7 +127,9 @@ internal static partial class LibraryEndpoints
             var p = await db.Profiles.SingleOrDefaultAsync(p => p.Id == id && p.OwnerId == owner);
             var r = await db.Revisions.SingleOrDefaultAsync(r => r.ProfileId == id && r.Id == revision);
             if (p == null || r == null) return Results.NotFound();
-            return await SaveDraft(new(id, p.Name, version, JsonSerializer.Deserialize<Profile>(r.Document)!), db, user);
+            var document = JsonSerializer.Deserialize<Profile>(r.Document)!;
+            if ((await Missing(db, owner, References(document))).Length > 0) return Results.NotFound();
+            return await SaveDraft(new(id, p.Name, version, document), db, user);
         });
         api.MapDelete("/profiles/{id:guid}", async (Guid id, Accounts db, ClaimsPrincipal user) =>
         {

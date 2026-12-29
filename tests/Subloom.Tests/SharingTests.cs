@@ -79,6 +79,18 @@ public class SharingTests
         revoked.Headers.IfNoneMatch.Add(etag);
         Assert.Equal(HttpStatusCode.NotFound, (await b.SendAsync(revoked)).StatusCode);
         Assert.Empty((await b.GetFromJsonAsync<Source[]>("/api/sources"))!);
+
+        var draft = new Draft(copy, "修复中", 2, Document(src, match));
+        Assert.Equal(copy, await Create(b, "profiles", draft));
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsJsonAsync("/api/profiles", draft with { Id = null, Version = 0 })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsJsonAsync("/api/profiles/nodes", draft.Document)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsync($"/api/profiles/{copy}/publish?version=3", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync(path)).StatusCode);
+        var replacement = await Create(b, "sources", new ResourceInput("自己的节点", BuildTests.Local("TW").Content));
+        await Create(b, "profiles", draft with { Version = 3, Document = Document(replacement, match) });
+        Assert.Equal(HttpStatusCode.BadRequest, (await b.PostAsJsonAsync("/api/profiles", draft with { Version = 4 })).StatusCode);
+        await Create(b, $"profiles/{copy}/publish?version=4", new { });
+        Assert.Contains("TW", await b.GetStringAsync(path));
     }
     [Fact]
     public async Task RemoteRuleCopyPreservesCredentialsWithoutSharingOwnerState()
