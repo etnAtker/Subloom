@@ -59,8 +59,8 @@
 | 请求 | 输入与结果 |
 | --- | --- |
 | `GET /api/profiles` | 自有配置，包括 `id,name,version,document,currentBuildId,diagnostic,error,pending,blocked,unpublishedChanges` |
-| `POST /api/profiles` | `{id,name,version,document}` 保存完整草稿。新建省略 `id`，`version` 填 `0`。返回配置 ID |
-| `POST /api/profiles/nodes` | 传 Profile，不校验规则绑定。返回节点及 `matches`、`errors` 两个按集合 ID 索引的对象。节点 `bound` 表示存在 `interface-name` |
+| `POST /api/profiles` | `{id,name,version,document}` 保存完整草稿。已有失效引用可保留，新增引用须有使用权限。新建省略 `id`，`version` 填 `0`。返回配置 ID |
+| `POST /api/profiles/nodes` | 传 Profile，不校验规则绑定。返回节点及 `matches`、`errors` 两个按集合 ID 索引的对象。`unavailableSources` 列出缺少快照、未计入预览的已启用来源 ID。节点 `bound` 表示存在 `interface-name` |
 | `POST /api/profiles/preview` | 传 Profile，返回 YAML 文本，不写入版本 |
 | `POST /api/profiles/{id}/publish?version=1` | 用当前版本号发布已保存草稿，返回成品 ID |
 | `POST /api/profiles/{id}/rebuild` | 对当前发布版发起重建，返回空。构建结果查看任务和配置状态 |
@@ -100,6 +100,7 @@
 
 | 请求 | 输入与结果 |
 | --- | --- |
+| `POST /api/tasks/running` | 传刷新任务 ID 数组，返回其中属于当前账户且仍在排队或执行的 ID。空数组表示没有待完成任务。成功与否查任务记录 |
 | `GET /api/tasks` | 普通用户查看自己的任务，管理员查看全部。可选 `id` 为资源或配置 ID，`stage` 精确匹配[任务阶段](../how-to/troubleshooting.md)，`since` 为开始时间下限（如 `2026-01-01T00:00:00Z`）。`offset` 默认 0，`limit` 默认 200，范围 1 至 200。返回 `id,ownerId,resourceId,trigger,stage,started,ended,error,mirrorName` |
 | `GET /api/agents` | 出口 ID、名称、是否启用与在线状态。管理员另见版本、最后在线时间和延迟，普通用户只见启用项 |
 | `POST /api/agents` | 管理员提交非空白 `{name}`，返回 `{id,token}` |
