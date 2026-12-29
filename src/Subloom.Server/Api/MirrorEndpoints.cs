@@ -1,19 +1,14 @@
-using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.WebUtilities;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
-using Subloom.Contracts;
 
-namespace Subloom.Server;
+namespace Subloom.Server.Api;
 
-public record MirrorInput(string Name, string Original, string Replacement);
-public record MirrorSelection(Guid[] Ids, Guid? MirrorId);
-
-internal static partial class LibraryEndpoints
+internal static class MirrorEndpoints
 {
-    private static void MapMirrors(RouteGroupBuilder api)
+    internal static void MapMirrors(this RouteGroupBuilder api)
     {
         api.MapGet("/mirrors", async (SubloomDbContext db, ClaimsPrincipal user) =>
         {
@@ -38,8 +33,6 @@ internal static partial class LibraryEndpoints
             await tx.CommitAsync();
             return Results.NoContent();
         });
-        api.MapPut("/rulesets/mirror", (MirrorSelection input, SubloomDbContext db, ClaimsPrincipal user, Updates updates) =>
-            EditRemote(db, Owner(user), new(input.Ids, false, MirrorId: input.MirrorId.ToString()), updates, requireMatch: true));
     }
 
     private static async Task<IResult> SaveMirror(SubloomDbContext db, Guid? id, MirrorInput input)
@@ -71,5 +64,4 @@ internal static partial class LibraryEndpoints
         await tx.CommitAsync();
         return Results.Ok(mirror.Id);
     }
-
 }

@@ -11,10 +11,6 @@ using YamlDotNet.Core;
 
 namespace Subloom.Server;
 
-public record RemoteInput(string Name, string Url, string Prefix = "", string? UserAgent = null,
-    string? Headers = null, Guid? AgentId = null, string? Cron = null, string Zone = "UTC", string Format = "auto",
-    Guid? MirrorId = null);
-
 internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limits limits, ILogger<Updates> logger,
     ILogger<LibraryProfile> builds)
     : BackgroundService
@@ -85,7 +81,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
                     .Select(r => new { r.Id, r.OwnerId }).ToArrayAsync(stoppingToken);
                 foreach (var r in due) Start(r.Id, r.OwnerId, "定时");
                 var pending = await db.Profiles.Where(p => p.Pending).Select(p => p.Id).ToArrayAsync(stoppingToken);
-                await LibraryEndpoints.Rebuild(db, pending, "自动", builds);
+                await ProfileBuildService.Rebuild(db, pending, "自动", builds);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
@@ -201,7 +197,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             candidate = await SnapshotStorage.Save(db, candidate);
             if (r.Source) db.Entry((await db.Sources.FindAsync(r.Id))!).Property(x => x.SnapshotId).CurrentValue = candidate.Id;
             else db.Entry((await db.Rulesets.FindAsync(r.Id))!).Property(x => x.SnapshotId).CurrentValue = candidate.Id;
-            await LibraryEndpoints.Invalidate(db, r.Id);
+            await DependencyService.Invalidate(db, r.Id);
         }
         var notice = r.Error == null ? r.Notice : null;
         db.Tasks.Add(new(task, r.OwnerId, r.Id, trigger, stage, started, DateTime.UtcNow, r.Error, mirrorName, notice));

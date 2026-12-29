@@ -1,16 +1,14 @@
-using System.Security.Claims;
-using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Subloom.Core;
+using System.Text.Json;
 
-namespace Subloom.Server;
+namespace Subloom.Server.Api;
 
-public record GrantInput(Guid UserId, Guid[] Dependencies);
-
-internal static partial class LibraryEndpoints
+internal static class SharingEndpoints
 {
     private static async Task<bool> Owns(SubloomDbContext db, Guid owner, Guid id) =>
         await db.Resources.AnyAsync(r => r.OwnerId == owner && r.Id == id) ||
@@ -20,27 +18,27 @@ internal static partial class LibraryEndpoints
     {
         var ids = await db.Dependencies.Where(d => d.ProfileId == profileId && d.Published)
             .Select(d => d.ResourceId).ToArrayAsync();
-        return ids.Length == 0 ? [] : await Missing(db, user, ids);
+        return ids.Length == 0 ? [] : await DependencyService.Missing(db, user, ids);
     }
 
-    private static void MapSharing(RouteGroupBuilder api)
+    internal static void MapSharing(this RouteGroupBuilder api)
     {
         api.MapGet("/recipients", (SubloomDbContext db, ClaimsPrincipal user) =>
         {
-            var me = Owner(user);
+            var me = user.GetUserId();
             return db.Users.Where(u => u.Id != me && u.DisabledAt == null)
                 .Select(u => new { u.Id, u.Name }).ToArrayAsync();
         });
         api.MapGet("/resources/{id:guid}/grants", async (Guid id, ClaimsPrincipal user, SubloomDbContext db) =>
         {
-            if (!await Owns(db, Owner(user), id)) return Results.NotFound();
+            if (!await Owns(db, user.GetUserId(), id)) return Results.NotFound();
             return Results.Ok(await (from g in db.Grants join u in db.Users on g.UserId equals u.Id
                                      where g.ResourceId == id select new { u.Id, u.Name, g.Created }).ToArrayAsync());
         });
         api.MapGet("/resources/{id:guid}/grants/{recipient:guid}", async (Guid id, Guid recipient,
             ClaimsPrincipal user, SubloomDbContext db) =>
         {
-            var me = Owner(user);
+            var me = user.GetUserId();
             if (!await Owns(db, me, id)) return Results.NotFound();
             var missing = await MissingForShare(db, id, recipient);
             var own = await db.Resources.Where(r => r.OwnerId == me && missing.Contains(r.Id))
@@ -54,7 +52,7 @@ internal static partial class LibraryEndpoints
         });
         api.MapPost("/resources/{id:guid}/grants", async (Guid id, GrantInput input, SubloomDbContext db, ClaimsPrincipal user) =>
         {
-            var me = Owner(user);
+            var me = user.GetUserId();
             var recipient = input.UserId;
             await using var tx = await db.Database.BeginTransactionAsync();
             if (recipient == me || !await Owns(db, me, id) ||
@@ -67,7 +65,7 @@ internal static partial class LibraryEndpoints
             {
                 if (await db.Grants.FindAsync(resource, recipient) != null) continue;
                 db.Grants.Add(new(resource, recipient, DateTime.UtcNow));
-                await Invalidate(db, resource, recipient: recipient);
+                await DependencyService.Invalidate(db, resource, recipient: recipient);
             }
             await db.SaveChangesAsync();
             await tx.CommitAsync();
@@ -77,15 +75,15 @@ internal static partial class LibraryEndpoints
             SubloomDbContext db, ClaimsPrincipal user) =>
         {
             await using var tx = await db.Database.BeginTransactionAsync();
-            if (!await Owns(db, Owner(user), id)) return Results.NotFound();
+            if (!await Owns(db, user.GetUserId(), id)) return Results.NotFound();
             await db.Grants.Where(g => g.UserId == recipient && g.ResourceId == id).ExecuteDeleteAsync();
-            await Invalidate(db, id, true, recipient);
+            await DependencyService.Invalidate(db, id, true, recipient);
             await tx.CommitAsync();
             return Results.NoContent();
         });
         api.MapGet("/profiles/shared", async (SubloomDbContext db, ClaimsPrincipal user) =>
         {
-            var me = Owner(user);
+            var me = user.GetUserId();
             var shared = db.Shared(me);
             var rows = await (from p in db.Profiles join r in db.Revisions on p.PublishedRevisionId equals r.Id
                               where shared.Contains(p.Id) select new { p.Id, p.Name, r.Document }).ToArrayAsync();
@@ -97,7 +95,7 @@ internal static partial class LibraryEndpoints
         });
         api.MapPost("/profiles/{id:guid}/copy", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
-            var me = Owner(user);
+            var me = user.GetUserId();
             await using var tx = await db.Database.BeginTransactionAsync();
             var shared = db.Shared(me);
             var row = await (from p in db.Profiles join r in db.Revisions on p.PublishedRevisionId equals r.Id
@@ -106,14 +104,14 @@ internal static partial class LibraryEndpoints
             if (row == null || (await MissingForShare(db, id, me)).Length != 0) return Results.NotFound();
             var copy = new LibraryProfile { Name = row.Name + " 副本", OwnerId = me, Version = 1, Draft = row.Document };
             db.Profiles.Add(copy);
-            await Index(db, copy.Id, JsonSerializer.Deserialize<Profile>(copy.Draft)!, false);
+            await DependencyService.Index(db, copy.Id, JsonSerializer.Deserialize<Profile>(copy.Draft)!, false);
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Results.Ok(copy.Id);
         });
         api.MapPost("/rulesets/{id:guid}/copy", async (Guid id, SubloomDbContext db, ClaimsPrincipal user) =>
         {
-            var me = Owner(user);
+            var me = user.GetUserId();
             await using var tx = await db.Database.BeginTransactionAsync();
             var rule = await db.AvailableRules(me).SingleOrDefaultAsync(r => r.Id == id);
             if (rule == null) return Results.NotFound();

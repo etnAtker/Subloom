@@ -1,3 +1,4 @@
+using Subloom.Server.Api;
 using Subloom.Contracts;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
@@ -127,6 +128,6 @@ public static class ServerSetup
         });
         app.MapHub<AgentHub>("/hub/agent");
         app.MapAccounts();
-        app.MapLibrary();
+        app.MapServerApi();
     }
 }
