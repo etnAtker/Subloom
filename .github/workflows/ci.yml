@@ -135,8 +135,10 @@ jobs:
         id: meta
         with:
           images: ghcr.io/${{ github.repository }}
-          tags: type=ref,event=tag
-          flavor: latest=${{ needs.verify.outputs.channel == 'stable' }}
+          tags: |
+            type=ref,event=tag
+            type=raw,value=stable,enable=${{ needs.verify.outputs.channel == 'stable' }}
+          flavor: latest=true
       - uses: docker/build-push-action@v7
         with:
           context: .
