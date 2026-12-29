@@ -87,6 +87,14 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
   await click("保存并发布");
   await expect(page.getByRole("status")).toHaveText("发布成功");
   await click("分发与历史");
+  const unsavedName = "编辑中".repeat(30);
+  await page.getByLabel("配置名称").fill(unsavedName);
+  const rebuilt = page.waitForResponse((r) => r.url().endsWith("/rebuild"));
+  await click("重新构建");
+  expect((await rebuilt).ok()).toBeTruthy();
+  await expect(page.getByLabel("配置名称")).toHaveValue(unsavedName);
+  await expect(page.getByText("未保存", { exact: true })).toBeVisible();
+  await page.getByLabel("配置名称").fill("日常");
   await click("分发");
   await click("创建链接");
   await click("复制链接");

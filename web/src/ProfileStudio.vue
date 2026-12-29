@@ -91,7 +91,9 @@ async function operation(action: string) {
     );
   }
   await s.refresh();
-  if (action !== "copy") {
+  if (action === "rebuild") {
+    if (draft.value?.id === id) await loadHistory();
+  } else if (action !== "copy") {
     dirty.value = false;
     await open(s.profiles.find((x) => x.id === id));
   }
@@ -99,6 +101,7 @@ async function operation(action: string) {
 const dirty = defineModel<boolean>("dirty", { required: true });
 const uuid = () => crypto.randomUUID();
 const draft = ref<Draft>();
+const saved = computed(() => s.profiles.find((x) => x.id === draft.value?.id));
 const p = computed(() => draft.value!.document);
 const preview = ref("");
 const distributing = ref<Draft>();
@@ -300,7 +303,7 @@ async function save(publish: boolean) {
             placeholder="配置名称"
           />
           <span class="save-state" :class="{ changed: dirty }">{{
-            dirty ? "未保存" : !draft.id ? "新配置" : status(draft)
+            dirty ? "未保存" : !draft.id ? "新配置" : status(saved ?? draft)
           }}</span>
           <div class="studio-actions">
             <n-button
@@ -421,8 +424,8 @@ async function save(publish: boolean) {
           <div class="row">
             <template v-if="draft.currentBuildId"
               ><n-button
-                :disabled="dirty"
-                @click="s.run(() => operation('rebuild'))"
+                :loading="s.busy('profile-rebuild')"
+                @click="s.run(() => operation('rebuild'), '', 'profile-rebuild')"
               >
                 重新构建
               </n-button>
@@ -437,8 +440,8 @@ async function save(publish: boolean) {
               >分发</n-button
             >
           </div>
-          <n-alert v-if="draft.error && draft.error !== s.error" type="error">{{
-            draft.error
+          <n-alert v-if="saved?.error && saved.error !== s.error" type="error">{{
+            saved.error
           }}</n-alert>
 
           <n-collapse v-if="history.length"
