@@ -1,4 +1,4 @@
-using Subloom.Contracts;
+using Subloom.Transport;
 
 namespace Subloom.Server.Services.Resources;
 

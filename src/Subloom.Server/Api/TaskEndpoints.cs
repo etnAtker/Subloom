@@ -1,9 +1,9 @@
-using Subloom.Server.Background;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Subloom.Server.Background;
 
 namespace Subloom.Server.Api;
 

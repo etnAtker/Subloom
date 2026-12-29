@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
-using Subloom.Core;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Subloom.Core;
 
 namespace Subloom.Server.Services.Profiles;
 

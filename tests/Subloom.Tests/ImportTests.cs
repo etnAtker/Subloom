@@ -1,6 +1,6 @@
 using System.Text;
 using Subloom.Core;
-using Subloom.Contracts;
+using Subloom.Transport;
 using Xunit;
 
 namespace Subloom.Tests;

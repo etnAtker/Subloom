@@ -1,8 +1,8 @@
-using Subloom.Server.Services.Profiles;
-using Subloom.Server.Background;
-using Microsoft.EntityFrameworkCore;
 using Cronos;
-using Subloom.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Subloom.Server.Background;
+using Subloom.Server.Services.Profiles;
+using Subloom.Transport;
 
 namespace Subloom.Server.Services.Resources;
 

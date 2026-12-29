@@ -1,10 +1,10 @@
+using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using System.Security.Claims;
-using Subloom.Server.Services.Profiles;
 using Subloom.Core;
-using System.Text.Json;
+using Subloom.Server.Services.Profiles;
 
 namespace Subloom.Server.Api;
 

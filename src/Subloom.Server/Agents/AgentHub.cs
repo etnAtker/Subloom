@@ -1,37 +1,14 @@
-using Microsoft.Extensions.Logging;
-using System.Collections.Concurrent;
 using System.Net;
-using System.Security.Cryptography;
-using System.Text;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Subloom.Contracts;
+using Subloom.Transport;
 
 namespace Subloom.Server;
 
-public sealed record LiveAgent(string Connection, int Capacity, Action Abort)
+public sealed class AgentHub(SubloomDbContext db, AgentConnections connections, Limits limits, ILogger<AgentHub> logger) : Hub
 {
-    public int Latency { get; set; }
-    public SemaphoreSlim Slots { get; } = new(Capacity);
-}
-
-public sealed class Connections
-{
-    public ConcurrentDictionary<Guid, LiveAgent> Online { get; } = new();
-    public void Remove(Guid id)
-    {
-        if (Online.TryRemove(id, out var old)) old.Abort();
-    }
-}
-
-public sealed class AgentHub(SubloomDbContext db, Connections connections, Limits limits, ILogger<AgentHub> logger) : Hub
-{
-    internal static string Hash(string secret) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
-
     public override async Task OnConnectedAsync()
     {
         var http = Context.GetHttpContext()!;
@@ -42,7 +19,7 @@ public sealed class AgentHub(SubloomDbContext db, Connections connections, Limit
             Context.Abort();
             return;
         }
-        var hash = Hash(auth[7..]);
+        var hash = AgentToken.Hash(auth[7..]);
         var agent = await db.Agents.SingleOrDefaultAsync(a => a.Enabled && a.TokenHash == hash);
         if (agent == null) { Context.Abort(); return; }
         Context.Items["id"] = agent.Id;
@@ -87,41 +64,5 @@ public sealed class AgentHub(SubloomDbContext db, Connections connections, Limit
             live.Connection == Context.ConnectionId && connections.Online.TryRemove(new(id, live)))
             logger.LogInformation("Agent {Agent} 已断开", id);
         return base.OnDisconnectedAsync(exception);
-    }
-}
-
-public interface IOutlet
-{
-    Task<FetchResult> SendAsync(Guid? agentId, Fetch job, CancellationToken ct);
-}
-
-public sealed class Outlet(PublicHttp direct, Connections connections, IHubContext<AgentHub> hub, Limits limits) : IOutlet
-{
-    public async Task<FetchResult> SendAsync(Guid? agentId, Fetch job, CancellationToken ct)
-    {
-        if (agentId == null) return await direct.SendAsync(job, ct);
-        FetchResult Offline() => new(job.RequestId, 0, [], [], 0, FetchError.Offline);
-        if (!connections.Online.TryGetValue(agentId.Value, out var live)) return Offline();
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        await live.Slots.WaitAsync(ct);
-        try
-        {
-            if (!connections.Online.TryGetValue(agentId.Value, out var current) || current != live) return Offline();
-            var client = hub.Clients.Client(live.Connection);
-            job = job with { Deadline = DateTime.UtcNow.AddSeconds(limits.Timeout) };
-            timeout.CancelAfter(TimeSpan.FromSeconds(limits.Timeout));
-            var result = await client.InvokeAsync<FetchResult>("Fetch", job, timeout.Token);
-            if (!connections.Online.TryGetValue(agentId.Value, out current) || current != live
-                || result.RequestId != job.RequestId || result.Body.Length > job.MaxBytes || timeout.IsCancellationRequested)
-                return Offline();
-            return result;
-        }
-        catch (OperationCanceledException)
-        {
-            await hub.Clients.Client(live.Connection).SendAsync("Cancel", job.RequestId, CancellationToken.None);
-            return new(job.RequestId, 0, [], [], 0, FetchError.AgentTimeout);
-        }
-        catch (Exception ex) when (ex is HubException or IOException or InvalidOperationException) { return Offline(); }
-        finally { live.Slots.Release(); }
     }
 }

@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Subloom.Contracts;
+using Subloom.Transport;
 using Subloom.Core;
 using Subloom.Server;
 using Xunit;
