@@ -605,7 +605,16 @@ test("远程批量解析、单独设置、后台刷新", async ({ page }) => {
   expect(bodies).toEqual(["5 */6 * * *", "5 0 * * 1,4"]);
   await page.locator(".resource-item").filter({ hasText: "policyB" }).click();
   await expect(page.getByLabel("更新计划")).toContainText("每周");
-  await expect(page.getByText("周四").locator("..")).toHaveClass(/checked/);
+  await expect(
+    page.getByRole("button", { name: "周四", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const weeklyWidth = (await page.getByLabel("更新时间").boundingBox())!.width;
+  await page.getByLabel("更新计划").click();
+  await chooseOption("每天");
+  expect((await page.getByLabel("更新时间").boundingBox())!.width).toBeCloseTo(
+    weeklyWidth,
+    0,
+  );
   await page.getByLabel("更新计划").click();
   await chooseOption("每月");
   await page.getByLabel("每月日期").click();
@@ -669,12 +678,15 @@ test("远程订阅保留复杂计划，支持选择时区和每天定时", async
     return res.request().postDataJSON();
   }
   expect((await save()).cron).toBe(cron);
+  const width = (await frequency.boundingBox())!.width;
   await frequency.click();
   await page
     .locator(".n-base-select-option")
     .getByText("每天", { exact: true })
     .click();
   const zone = page.getByLabel("时区");
+  expect((await frequency.boundingBox())!.width).toBeCloseTo(width, 0);
+  expect((await zone.boundingBox())!.width).toBeCloseTo(width, 0);
   await zone.click();
   await page.keyboard.type("Shanghai");
   await page

@@ -4,6 +4,7 @@ import { computed } from "vue";
 const props = defineProps<{
   label: string;
   compact?: boolean;
+  hideLabel?: boolean;
   options: (string | { label: string; value: string; disabled?: boolean })[];
 }>();
 const model = defineModel<string>();
@@ -15,7 +16,7 @@ const optionsList = computed(() =>
 </script>
 <template>
   <div :class="compact ? 'compact-select' : 'select-field'">
-    <span v-if="!compact">{{ label }}</span>
+    <span v-if="!compact && !hideLabel">{{ label }}</span>
     <NSelect
       v-model:value="model"
       :aria-label="label"

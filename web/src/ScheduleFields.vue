@@ -1,8 +1,4 @@
 <script lang="ts">
-const zones = ["UTC", ...Intl.supportedValuesOf("timeZone")].map((value) => ({
-  label: value,
-  value,
-}));
 const weekdays = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
 const pad = (n: number) => String(n).padStart(2, "0");
 const minutes = Array.from({ length: 60 }, (_, i) => ({
@@ -18,8 +14,9 @@ monthDays.unshift({ value: "L", label: "最后一天" });
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { NCheckbox, NCheckboxGroup, NSelect, NTimePicker } from "naive-ui";
+import { NButton, NTimePicker } from "naive-ui";
 import AppSelect from "./AppSelect.vue";
+import ZoneSelect from "./ZoneSelect.vue";
 import {
   intervals,
   readSchedule,
@@ -30,6 +27,7 @@ import {
 import type { Types } from "./store";
 
 const form = defineModel<Types["RemoteInput"]>({ required: true });
+defineProps<{ batch?: boolean }>();
 const plan = computed(() => readSchedule(form.value.cron));
 const frequencies = computed(() => [
   { value: "manual", label: "仅手动" },
@@ -41,12 +39,11 @@ const frequencies = computed(() => [
     ? [{ value: "custom", label: "保留原计划" }]
     : []),
 ]);
-const zoneOptions = computed(() => {
-  const value = form.value.zone;
-  return value && !zones.some((z) => z.value === value)
-    ? [{ label: value, value }, ...zones]
-    : zones;
-});
+function toggleDay(day: number) {
+  const days = new Set(plan.value.weekdays);
+  if (!days.delete(day)) days.add(day);
+  if (days.size) change({ weekdays: [...days] });
+}
 function change(fields: Partial<Schedule>) {
   form.value.cron = writeSchedule(
     { ...plan.value, ...fields },
@@ -63,7 +60,8 @@ function changeTime(value: string | null) {
 <template>
   <AppSelect
     label="更新计划"
-    :model-value="plan.frequency"
+    :hide-label="batch"
+    :model-value="batch && form.cron === undefined ? undefined : plan.frequency"
     :options="frequencies"
     @update:model-value="change({ frequency: $event as Frequency })"
   />
@@ -112,36 +110,32 @@ function changeTime(value: string | null) {
         />
       </div>
     </template>
-    <div class="select-field">
+    <div v-if="!batch" class="select-field">
       <span>时区</span>
-      <n-select
-        v-model:value="form.zone"
-        aria-label="时区"
-        filterable
-        :options="zoneOptions"
-      />
+      <ZoneSelect v-model="form.zone" />
     </div>
-    <n-checkbox-group
-      v-if="plan.frequency === 'weekly'"
-      class="row days"
-      aria-label="更新星期"
-      :min="1"
-      :value="plan.weekdays"
-      @update:value="change({ weekdays: $event.map(Number) })"
-    >
-      <n-checkbox
-        v-for="day in [1, 2, 3, 4, 5, 6, 0]"
-        :key="day"
-        :value="day"
-        >{{ weekdays[day] }}</n-checkbox
-      >
-    </n-checkbox-group>
-    <small
-      v-if="plan.frequency === 'monthly' && Number(plan.monthDay) > 28"
-      class="muted days"
-      >没有该日期的月份将跳过更新。</small
+  </div>
+  <div
+    v-if="plan.frequency === 'weekly'"
+    class="days"
+    role="group"
+    aria-label="更新星期"
+  >
+    <n-button
+      v-for="day in [1, 2, 3, 4, 5, 6, 0]"
+      :key="day"
+      :aria-pressed="plan.weekdays.includes(day)"
+      :type="plan.weekdays.includes(day) ? 'primary' : 'default'"
+      :secondary="plan.weekdays.includes(day)"
+      @click="toggleDay(day)"
+      >{{ weekdays[day] }}</n-button
     >
   </div>
+  <small
+    v-if="plan.frequency === 'monthly' && Number(plan.monthDay) > 28"
+    class="muted month-tip"
+    >没有该日期的月份将跳过更新。</small
+  >
 </template>
 
 <style scoped>
@@ -153,6 +147,20 @@ function changeTime(value: string | null) {
   align-items: center;
 }
 .days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.days .n-button {
+  padding: 0;
+}
+.days,
+.month-tip {
   grid-column: 1 / -1;
+}
+@container (max-width: 346px) {
+  .days {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 </style>

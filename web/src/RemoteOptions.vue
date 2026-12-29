@@ -39,7 +39,10 @@ watch(url, () => {
 });
 </script>
 <template>
-  <div class="remote-options">
+  <div
+    class="remote-options"
+    :class="{ 'without-mirror': !source && !s.mirrors.length }"
+  >
     <AppSelect
       label="拉取出口"
       :model-value="form.agentId ?? ''"
@@ -79,8 +82,17 @@ watch(url, () => {
 <style scoped>
 .remote-options {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  container-type: inline-size;
   gap: 12px;
   min-width: 0;
+}
+.without-mirror > :deep(.select-field:nth-child(3)) {
+  grid-column: 1 / -1;
+}
+@container (max-width: 355px) {
+  .remote-options > :deep(.select-field) {
+    grid-column: 1 / -1;
+  }
 }
 </style>
