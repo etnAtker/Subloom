@@ -31,7 +31,7 @@
 
 | 请求 | 输入与结果 |
 | --- | --- |
-| `GET /api/resources` | 可见资源的 `id,source,enabled,owned,remote,lastChangedAt,detected`，仅所有者能取得 `settings`，含[连接选项](resources.md)、上游 ETag、时间及错误等[状态字段](database.md) |
+| `GET /api/resources` | 可见资源的 `id,source,enabled,owned,remote,lastChangedAt,detected`，仅所有者能取得 `settings`，含[连接选项](resources.md)、上游 ETag、时间、上次成功导入的提示 `notice` 和最近一次更新错误 `error` 等[状态字段](database.md) |
 | `GET /api/sources` | 自有和共享订阅源。含 `id,name,prefix,content,remote,userInfo`。共享来源若使用含 `proxies` 的完整配置，仅返回其中的节点部分 |
 | `POST /api/sources` | 本地输入，返回来源 ID |
 | `PUT /api/sources/{id}` | 替换本地输入，返回空 |
@@ -101,7 +101,7 @@
 | 请求 | 输入与结果 |
 | --- | --- |
 | `POST /api/tasks/running` | 传刷新任务 ID 数组，返回其中属于当前账户且仍在排队或执行的 ID。空数组表示没有待完成任务。成功与否查任务记录 |
-| `GET /api/tasks` | 普通用户查看自己的任务，管理员查看全部。可选 `id` 为资源或配置 ID，`stage` 精确匹配[任务阶段](../how-to/troubleshooting.md)，`since` 为开始时间下限（如 `2026-01-01T00:00:00Z`）。`offset` 默认 0，`limit` 默认 200，范围 1 至 200。返回 `id,ownerId,resourceId,trigger,stage,started,ended,error,mirrorName` |
+| `GET /api/tasks` | 普通用户查看自己的任务，管理员查看全部。可选 `id` 为资源或配置 ID，`stage` 精确匹配[任务阶段](../how-to/troubleshooting.md)，`since` 为开始时间下限（如 `2026-01-01T00:00:00Z`）。`offset` 默认 0，`limit` 默认 200，范围 1 至 200。返回 `id,ownerId,resourceId,trigger,stage,started,ended,error,mirrorName,notice`。用 `error` 判断失败，`notice` 仅表示导入提示 |
 | `GET /api/agents` | 出口 ID、名称、是否启用与在线状态。管理员另见版本、最后在线时间和延迟，普通用户只见启用项 |
 | `POST /api/agents` | 管理员提交非空白 `{name}`，返回 `{id,token}` |
 | `POST /api/agents/{id}/{action}` | 管理员操作。`ping` 返回布尔值，`rotate` 返回新 `token`，`enable` 和 `disable` 改变启用状态。测试离线或无响应的出口返回 400 |

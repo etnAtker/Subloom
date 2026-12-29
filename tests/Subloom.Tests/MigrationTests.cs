@@ -83,7 +83,7 @@ public class MigrationTests
             VALUES ({Guid.NewGuid()},{owner},{id},'手动','完成',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
             """);
         await db.Database.MigrateAsync(Mirrors);
-        Assert.Null((await db.Resources.AsNoTracking().SingleAsync()).MirrorId);
+        Assert.Null(await db.Resources.Select(r => r.MirrorId).SingleAsync());
         var error = await Assert.ThrowsAsync<SqliteException>(() =>
             db.Database.ExecuteSqlRawAsync("UPDATE Resources SET MirrorId = 'missing'"));
         Assert.Equal(787, error.SqliteExtendedErrorCode); // SQLITE_CONSTRAINT_FOREIGNKEY
@@ -93,9 +93,18 @@ public class MigrationTests
         await db.Resources.ExecuteUpdateAsync(u => u.SetProperty(r => r.MirrorId, mirror.Id));
         await db.Tasks.ExecuteUpdateAsync(u => u.SetProperty(t => t.MirrorName, mirror.Name));
 
+        await db.Database.MigrateAsync();
+        Assert.Null(await db.Resources.Select(r => r.Notice).SingleAsync());
+        Assert.Null(await db.Tasks.Select(t => t.Notice).SingleAsync());
+        await db.Resources.ExecuteUpdateAsync(u => u.SetProperty(r => r.Notice, "导入提示"));
+        await db.Tasks.ExecuteUpdateAsync(u => u.SetProperty(t => t.Notice, "导入提示"));
+        await db.Database.MigrateAsync(Mirrors);
+        Assert.Equal(mirror.Id, await db.Resources.Select(r => r.MirrorId).SingleAsync());
+        Assert.Equal(mirror.Name, await db.Tasks.Select(t => t.MirrorName).SingleAsync());
+
         await db.Database.MigrateAsync(BeforeMirrors);
         Assert.Equal(BeforeMirrors, (await db.Database.GetAppliedMigrationsAsync()).Last());
-        await db.Database.MigrateAsync(Mirrors);
+        await db.Database.MigrateAsync();
         var resource = await db.Resources.AsNoTracking().SingleAsync();
         Assert.Equal((id, owner, 3, "domain", "v3"), (resource.Id, resource.OwnerId, resource.Change, resource.Format, resource.ETag));
         Assert.Null(resource.MirrorId);

@@ -9,9 +9,6 @@ public static class ProfileBuilder
 
     public static string[] Rules(Ruleset set, string target)
     {
-        string[] supported = ["DOMAIN-WILDCARD", "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "PROCESS-NAME",
-            "PROCESS-PATH", "GEOIP", "GEOSITE", "IP-CIDR", "IP-CIDR6", "SRC-IP-CIDR",
-            "DST-PORT", "SRC-PORT", "NETWORK", "IP-ASN"];
         var rules = new List<string>();
         var line = 0;
         foreach (var raw in set.Content.Split('\n'))
@@ -19,16 +16,10 @@ public static class ProfileBuilder
             line++;
             var text = raw.Trim();
             if (text.Length == 0 || text.StartsWith('#')) continue;
-            if (text == "MATCH") rules.Add("MATCH," + target);
-            else
-            {
-                var fields = text.Split(',', StringSplitOptions.TrimEntries);
-                if (!supported.Contains(fields[0]) || fields.Length is < 2 or > 3 ||
-                    fields[1] == "" || fields.Length == 3 && (fields[2] != "no-resolve" ||
-                        fields[0] is not ("GEOIP" or "IP-CIDR" or "IP-CIDR6" or "IP-ASN" or "SRC-IP-CIDR")))
-                    throw new InvalidDataException($"{set.Name} 第 {line} 行规则无效或已含目标");
-                rules.Add($"{fields[0]},{fields[1]},{target}" + (fields.Length == 3 ? ",no-resolve" : ""));
-            }
+            var parsed = RuleSyntax.Parse(text, $"{set.Name} 第 {line} 行");
+            if (parsed.Unsupported != null)
+                throw new InvalidDataException($"{set.Name} 第 {line} 行：不支持的规则类型 {parsed.Unsupported}");
+            rules.Add($"{parsed.Condition},{target}{parsed.Options}");
         }
         if (rules.Count == 0) throw new InvalidDataException($"{set.Name} 没有有效规则");
         return rules.ToArray();

@@ -194,7 +194,9 @@ async function maintenance(action: string) {
             >{{ t.trigger }} · {{ t.stage
             }}<small v-if="t.mirrorName" class="task-mirror"
               >镜像 · {{ t.mirrorName }}</small
-            ></span
+            ><small v-if="t.notice" class="task-notice">{{
+              t.notice
+            }}</small></span
           >
           <n-tag
             size="small"
@@ -307,6 +309,10 @@ async function maintenance(action: string) {
   >
 </template>
 <style scoped>
+.task-notice {
+  display: block;
+  overflow-wrap: anywhere;
+}
 .task-mirror {
   display: block;
   color: var(--accent);

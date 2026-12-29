@@ -2394,6 +2394,7 @@ export interface components {
             /** Format: date-time */
             lastChangedAt?: null | string;
             eTag?: null | string;
+            notice?: null | string;
             error?: null | string;
             retryOnConnect?: boolean;
         };
@@ -2475,6 +2476,7 @@ export interface components {
             ended: string;
             error: null | string;
             mirrorName?: null | string;
+            notice?: null | string;
         };
         TokenInput: {
             note: string;

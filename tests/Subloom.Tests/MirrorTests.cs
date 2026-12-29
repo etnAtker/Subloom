@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Subloom.Contracts;
+using Subloom.Core;
 using Subloom.Server;
 using Xunit;
 using static Subloom.Tests.SharingTests;
@@ -21,12 +22,51 @@ public class MirrorTests
     {
         public List<(Guid? Agent, Fetch Request)> Requests { get; } = [];
         public int Status { get; set; } = 200;
+        public string Body { get; set; } = "DOMAIN,example.org";
         public Task<FetchResult> SendAsync(Guid? agentId, Fetch job, CancellationToken ct)
         {
             Requests.Add((agentId, job));
-            return Task.FromResult(new FetchResult(job.RequestId, Status, "DOMAIN,example.org"u8.ToArray(),
+            return Task.FromResult(new FetchResult(job.RequestId, Status, System.Text.Encoding.UTF8.GetBytes(Body),
                 new() { ["ETag"] = ["\"rules\""] }, 1));
         }
+    }
+
+    [Fact]
+    public async Task PartialRuleImportIsSuccessfulAndNoticeTracksLastValidResponse()
+    {
+        var outlet = new Capture { Body = "URL-REGEX,skip\nDOMAIN,example.org" };
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IOutlet>(outlet)));
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var id = await Create(client, "rulesets/remote", new RemoteInput("媒体", Origin));
+        Task<TaskLog> Refresh() => RemoteTests.RefreshResource(client, $"rulesets/{id}");
+        async Task<ResourceState> State() =>
+            (await client.GetFromJsonAsync<JsonElement>("/api/resources"))[0].GetProperty("settings")
+                .Deserialize<ResourceState>(JsonSerializerOptions.Web)!;
+        var first = await Refresh();
+        Assert.Equal("快照", first.Stage);
+        Assert.Null(first.Error);
+        Assert.Equal("已导入 1 条规则，跳过 1 条 URL-REGEX", first.Notice);
+        var state = await State();
+        Assert.Null(state.Error);
+        Assert.NotNull(state.LastSuccessAt);
+        Assert.Equal(first.Notice, state.Notice);
+        outlet.Status = 304;
+        Assert.Equal(first.Notice, (await Refresh()).Notice);
+        outlet.Status = 200;
+        outlet.Body = "URL-REGEX,skip";
+        var failed = await Refresh();
+        Assert.Contains("没有可用规则", failed.Error);
+        Assert.Null(failed.Notice);
+        Assert.Equal("DOMAIN,example.org", Assert.Single((await client.GetFromJsonAsync<Ruleset[]>("/api/rulesets"))!).Content);
+        outlet.Body = "# comment\nDOMAIN,example.org,DIRECT";
+        Assert.Contains("第 2 行", (await Refresh()).Error);
+        outlet.Body = "DOMAIN,example.org";
+        Assert.Equal("未变化", (await Refresh()).Stage);
+        state = await State();
+        Assert.Null(state.Error);
+        Assert.Null(state.Notice);
     }
 
     [Fact]

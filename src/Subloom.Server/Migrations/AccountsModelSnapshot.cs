@@ -393,6 +393,9 @@ namespace Subloom.Server.Migrations
                     b.Property<DateTime?>("NextFetchAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Notice")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("OwnerId")
                         .HasColumnType("TEXT");
 
@@ -512,6 +515,9 @@ namespace Subloom.Server.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("MirrorName")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notice")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("OwnerId")

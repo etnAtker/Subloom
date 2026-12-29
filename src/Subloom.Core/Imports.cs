@@ -8,11 +8,16 @@ namespace Subloom.Core;
 
 public static class Imports
 {
-    public static (string Content, string Format) Read(bool source, string input, string format = "auto")
+    public static (string Content, string Format) Read(bool source, string input, string format = "auto") =>
+        Read(source, input, format, out _);
+
+    public static (string Content, string Format) Read(bool source, string input, string format, out string? notice)
     {
-        var text = input.TrimStart('\uFEFF').Trim();
+        notice = null;
+        input = input.TrimStart('\uFEFF');
+        var text = input.Trim();
         if (text.Length == 0 || text.StartsWith('<')) throw new InvalidDataException("上游返回空内容或 HTML");
-        if (!source) return Rules(text, format);
+        if (!source) return Rules(input, format, out notice);
         var first = text.Split('\n', 2)[0];
         var kind = "URI";
         if (!first.Contains("://") && text.All(c => char.IsAsciiLetterOrDigit(c) || "+/-_=".Contains(c) || char.IsWhiteSpace(c)))
@@ -201,28 +206,30 @@ public static class Imports
         else throw new InvalidDataException();
     }
 
-    private static (string, string) Rules(string input, string format)
+    private static (string, string) Rules(string input, string format, out string? notice)
     {
+        notice = null;
         var body = input.Split('\n', StringSplitOptions.TrimEntries)
-            .Where(x => x.Length > 0 && !x.StartsWith('#')).ToArray();
-        if (body.FirstOrDefault()?.StartsWith("payload:") == true || input.StartsWith('{'))
+            .Select((text, i) => (Text: text, Line: (long)i + 1))
+            .Where(x => x.Text.Length > 0 && !x.Text.StartsWith('#')).ToArray();
+        if (body.FirstOrDefault().Text?.StartsWith("payload:") == true || input.TrimStart().StartsWith('{'))
         {
             var map = YamlConfig.Mapping(input);
             if (!map.Children.TryGetValue("payload", out var payload) || payload is not YamlSequenceNode list)
                 throw new InvalidDataException("缺少规则 payload");
-            body = list.Select(n => n is YamlScalarNode { Value: string v } ? v.Trim()
-                : throw new InvalidDataException("无效规则条目")).ToArray();
+            body = list.Select(n => n is YamlScalarNode { Value: string v } ? (v.Trim(), (long)n.Start.Line)
+                : throw new InvalidDataException($"第 {n.Start.Line} 行：无效规则条目")).ToArray();
         }
         if (body.Length == 0) throw new InvalidDataException("空规则集");
         bool Cidr(string line) => IPNetwork.TryParse(line, out _);
         if (format == "auto")
         {
-            if (body.All(x => x.Contains(',') || x == "MATCH")) format = "classical";
-            else if (body.All(Cidr)) format = "ipcidr";
-            else if (body.All(x => x.Contains('.') && x.IndexOfAny([',', '/', ':']) < 0)) format = "domain";
+            if (body.Any(x => x.Text.Contains(',') || x.Text == "MATCH")) format = "classical";
+            else if (body.All(x => Cidr(x.Text))) format = "ipcidr";
+            else if (body.All(x => x.Text.Contains('.') && x.Text.IndexOfAny([',', '/', ':']) < 0)) format = "domain";
             else throw new InvalidDataException("格式不确定，请手动选择");
         }
-        string ConvertRule(string x)
+        string ConvertRule(string x, long line)
         {
             if (format == "classical") return x;
             if (format == "ipcidr" && Cidr(x)) return (x.Contains(':') ? "IP-CIDR6," : "IP-CIDR,") + x;
@@ -235,8 +242,29 @@ public static class Imports
                 if (domain.IndexOfAny(['*', '+', '/', ',', ' ']) < 0 && Uri.CheckHostName(domain) == UriHostNameType.Dns)
                     return (suffix ? "DOMAIN-SUFFIX," : "DOMAIN,") + domain;
             }
-            throw new InvalidDataException("规则格式不符或包含不支持的通配符");
+            throw new InvalidDataException($"第 {line} 行：规则格式不符或包含不支持的通配符");
         }
-        return (string.Join('\n', body.Select(ConvertRule)), format);
+        var accepted = new List<string>(body.Length);
+        var skipped = new Dictionary<string, int>();
+        foreach (var (text, line) in body)
+        {
+            var rule = ConvertRule(text, line);
+            var parsed = RuleSyntax.Parse(rule, $"第 {line} 行");
+            if (parsed.Unsupported is string type)
+            {
+                // 提示也会进入日志，未知字段不回显上游原文。
+                var label = type is "URL-REGEX" or "RULE-SET" or "SUB-RULE" ? type : "其他不支持的规则";
+                skipped[label] = skipped.GetValueOrDefault(label) + 1;
+                continue;
+            }
+            accepted.Add(parsed.Condition + parsed.Options);
+        }
+        if (skipped.Count > 0)
+        {
+            var summary = string.Join("、", skipped.Select(pair => $"{pair.Value} 条 {pair.Key}"));
+            if (accepted.Count == 0) throw new InvalidDataException($"没有可用规则，跳过 {summary}");
+            notice = $"已导入 {accepted.Count} 条规则，跳过 {summary}";
+        }
+        return (string.Join('\n', accepted), format);
     }
 }

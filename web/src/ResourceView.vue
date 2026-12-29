@@ -409,6 +409,9 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
             <n-alert v-if="selected.state.settings?.error" type="error">{{
               selected.state.settings.error
             }}</n-alert>
+            <n-alert v-else-if="selected.state.settings?.notice" type="info">{{
+              selected.state.settings.notice
+            }}</n-alert>
             <div
               v-if="selected.state.remote && selected.state.settings"
               class="resource-time"

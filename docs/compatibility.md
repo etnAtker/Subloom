@@ -49,14 +49,18 @@ IP-CIDR,192.0.2.0/24,no-resolve
 
 | 类型 | 可用关键字 |
 | --- | --- |
-| 域名 | `DOMAIN`、`DOMAIN-SUFFIX`、`DOMAIN-KEYWORD`、`DOMAIN-WILDCARD` |
-| 进程 | `PROCESS-NAME`、`PROCESS-PATH` |
-| 地理和站点 | `GEOIP`、`GEOSITE` |
-| 地址和自治系统 | `IP-CIDR`、`IP-CIDR6`、`SRC-IP-CIDR`、`IP-ASN` |
-| 端口和网络 | `DST-PORT`、`SRC-PORT`、`NETWORK` |
+| 域名 | `DOMAIN`、`DOMAIN-SUFFIX`、`DOMAIN-KEYWORD`、`DOMAIN-WILDCARD`、`DOMAIN-REGEX` |
+| 进程 | `PROCESS-NAME`、`PROCESS-PATH`、`PROCESS-NAME-REGEX`、`PROCESS-PATH-REGEX`、`PROCESS-NAME-WILDCARD`、`PROCESS-PATH-WILDCARD` |
+| 地理和站点 | `GEOIP`、`SRC-GEOIP`、`GEOSITE` |
+| 地址和自治系统 | `IP-CIDR`、`IP-CIDR6`、`SRC-IP-CIDR`、`IP-ASN`、`SRC-IP-ASN`、`IP-SUFFIX`、`SRC-IP-SUFFIX` |
+| 端口和网络 | `DST-PORT`、`SRC-PORT`、`IN-PORT`、`NETWORK`、`DSCP` |
+| 用户与入站 | `UID`、`IN-TYPE`、`IN-USER`、`IN-NAME`、`REMATCH-NAME` |
+| 逻辑组合 | `AND`、`OR`、`NOT` |
 | 兜底 | `MATCH` 单独一行，无参数 |
 
-关键字区分大小写。除 `MATCH` 外，第二列不能为空。只有 `GEOIP`、`IP-CIDR`、`IP-CIDR6`、`SRC-IP-CIDR` 和 `IP-ASN` 可加第三列 `no-resolve`。构建时把目标插在它前面。经典规则主要检查类型与列数，地址、进程或站点是否符合客户端要求还需客户端核对。
+除 `MATCH` 外，匹配条件不能为空。地址、自治系统和 GEOIP 规则可附加 `no-resolve`、`src`，同一选项只能出现一次。构建时目标位于选项之前。正则条件中的逗号属于表达式，例如 `DOMAIN-REGEX,^node[0-9]{1,3}\.example$`。Subloom 检查规则结构，正则语法和具体匹配值由客户端解释。
+
+逻辑组合的子条件各用一对括号包裹，例如 `AND,((NETWORK,TCP),(DST-PORT,443))`。`NOT` 只接受一个子条件。子条件不能使用 `MATCH`。本地碎片存在不支持的类型时，保存会提示行号。
 
 ## 远程规则
 
@@ -72,10 +76,12 @@ payload:
 | 选择 | 识别或转换方式 |
 | --- | --- |
 | `auto` | 逐项满足同一类条件时，依次尝试下列三种格式。无法判定时要求手选 |
-| `classical` | 每行含逗号或整行为 `MATCH`，按本地规则检查。已含分流目标的规则会失败 |
+| `classical` | 有条目包含逗号或整行为 `MATCH` 时按经典规则逐行解析。不要附加分流目标 |
 | `ipcidr` | 每行须能解析为 IP 网络前缀。自动补 `IP-CIDR` 或 `IP-CIDR6` |
 | `domain` | 自动判断要求每行含点且不含逗号、斜线或冒号。普通主机名转 `DOMAIN`，`+.` 前缀转 `DOMAIN-SUFFIX`。含 `*` 或 `?` 且通配符替换后为合法 DNS 名的条目转 `DOMAIN-WILDCARD` |
 
 手动选择会跳过自动判断，仍要通过对应的转换及规则检查。远程碎片只保留解析后的规则内容。Subloom 构建时展开它们，客户端无需另行下载这些碎片。
 
-实现见 [Imports.cs](../src/Subloom.Core/Imports.cs)、[YamlConfig.cs](../src/Subloom.Core/YamlConfig.cs) 和 [ProfileBuilder.cs](../src/Subloom.Core/ProfileBuilder.cs)。
+远程碎片跳过不支持的类型，包括 `URL-REGEX`、需要外部规则提供者的 `RULE-SET` 和需要子规则目标的 `SUB-RULE`。逻辑组合包含不支持的子条件时跳过整条组合，保留其他规则的原始顺序。至少有一条可用规则且没有格式错误时，任务成功，详情显示导入和跳过数量。没有可用规则或遇到格式错误时，更新失败并保留上次成功的快照。
+
+实现见 [Imports.cs](../src/Subloom.Core/Imports.cs)、[RuleSyntax.cs](../src/Subloom.Core/RuleSyntax.cs)、[YamlConfig.cs](../src/Subloom.Core/YamlConfig.cs) 和 [ProfileBuilder.cs](../src/Subloom.Core/ProfileBuilder.cs)。

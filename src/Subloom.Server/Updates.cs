@@ -130,9 +130,9 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             {
                 if (result.Status is not (>= 200 and < 300)) throw new InvalidDataException($"HTTP {result.Status}");
                 stage = "解析";
-                var (content, format) = Imports.Read(r.Source, new UTF8Encoding(false, true).GetString(result.Body), r.Format);
+                var (content, format) = Imports.Read(r.Source, new UTF8Encoding(false, true).GetString(result.Body), r.Format, out var importNotice);
                 if (r.Source) YamlConfig.Parse(new(r.Id, "订阅源", "", content, true));
-                else ProfileBuilder.Rules(new(r.Id, "规则", content), "DIRECT");
+                r.Notice = importNotice;
                 var info = r.Source ? SubscriptionInfo.Aggregate(result.Headers.GetValueOrDefault("Subscription-Userinfo") ?? []) : null;
                 r.Detected = format;
                 r.ETag = result.Headers.GetValueOrDefault("ETag")?.FirstOrDefault();
@@ -151,7 +151,8 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             r.Error = ex switch
             {
                 InvalidDataException e when stage == "拉取" => e.Message,
-                InvalidDataException e when e.Message.StartsWith("第 ") || e.Message.StartsWith("格式不确定") => e.Message,
+                InvalidDataException e when e.Message.StartsWith("第 ") || e.Message.StartsWith("格式不确定")
+                    || e.Message.StartsWith("没有可用规则") || e.Message == "空规则集" => e.Message,
                 YamlException e => $"YAML 第 {e.Start.Line} 行无效",
                 _ => stage == "解析" ? "内容无效，已保留原快照" : "出口请求失败"
             };
@@ -168,13 +169,14 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             else db.Entry((await db.Rulesets.FindAsync(r.Id))!).Property(x => x.SnapshotId).CurrentValue = candidate.Id;
             await LibraryEndpoints.Invalidate(db, r.Id);
         }
-        db.Tasks.Add(new(task, r.OwnerId, r.Id, trigger, stage, started, DateTime.UtcNow, r.Error, mirrorName));
+        var notice = r.Error == null ? r.Notice : null;
+        db.Tasks.Add(new(task, r.OwnerId, r.Id, trigger, stage, started, DateTime.UtcNow, r.Error, mirrorName, notice));
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         var level = r.Error != null ? LogLevel.Warning :
             stage == "未变化" && trigger == "定时" ? LogLevel.Debug : LogLevel.Information;
         logger.Log(level, "任务 {Task} {Trigger}更新{Kind} {Resource}，出口 {Outlet}，镜像 {Mirror}，阶段 {Stage}，{Elapsed}ms，{Result}",
             task, trigger, r.Source ? "订阅源" : "规则碎片", r.Id, r.AgentId?.ToString() ?? "Server", mirrorName ?? "无",
-            stage, (long)(r.LastCheckAt.Value - started).TotalMilliseconds, r.Error ?? "成功");
+            stage, (long)(r.LastCheckAt.Value - started).TotalMilliseconds, r.Error ?? notice ?? "成功");
     }
 }

@@ -65,6 +65,54 @@ public class ImportTests
     }
 
     [Fact]
+    public void SkipOnlyUnsupportedRemoteRulesAndKeepOriginalLocations()
+    {
+        var (content, format) = Imports.Read(false,
+            "# title\nPROCESS-NAME,app\nURL-REGEX,foo\nURL-REGEX,bar\nDOMAIN,example.org", "auto", out var notice);
+        Assert.Equal("classical", format);
+        Assert.Equal("PROCESS-NAME,app\nDOMAIN,example.org", content);
+        Assert.Equal("已导入 2 条规则，跳过 2 条 URL-REGEX", notice);
+        var yaml = Imports.Read(false, "payload:\n  - 'URL-REGEX,foo'\n  - 'DOMAIN,example.org'", "classical", out notice);
+        Assert.Equal("DOMAIN,example.org", yaml.Content);
+        Assert.Equal("已导入 1 条规则，跳过 1 条 URL-REGEX", notice);
+        Assert.Contains("第 5 行", Assert.Throws<InvalidDataException>(() =>
+            Imports.Read(false, "\n# header\nURL-REGEX,test\n\nDOMAIN,example.org,DIRECT")).Message);
+        Assert.Contains("第 3 行", Assert.Throws<InvalidDataException>(() =>
+            Imports.Read(false, "payload:\n  - 'URL-REGEX,foo'\n  - 'DOMAIN,'")).Message);
+        Assert.Contains("没有可用规则", Assert.Throws<InvalidDataException>(() =>
+            Imports.Read(false, "URL-REGEX,foo")).Message);
+        Assert.Throws<InvalidDataException>(() =>
+            ProfileBuilder.Rules(new(Guid.NewGuid(), "本地", "URL-REGEX,foo"), "DIRECT"));
+    }
+
+    [Fact]
+    public void BindExtendedMihomoConditionsWithoutSplittingTheirPayloads()
+    {
+        const string nested = "AND,((NETWORK,TCP),(OR,((DST-PORT,443),(NOT,((IN-TYPE,HTTP))))))";
+        const string regex = @"DOMAIN-REGEX,^node[0-9]{1,3}\.example$";
+        var (content, _) = Imports.Read(false, string.Join('\n', nested, regex,
+            "IP-SUFFIX,::1/128,src,no-resolve", "PROCESS-PATH-WILDCARD,*/demo", "IN-PORT,8080",
+            "OR,((DOMAIN,keep.example),(URL-REGEX,skip))"), "auto", out var notice);
+        Assert.Equal("已导入 5 条规则，跳过 1 条 URL-REGEX", notice);
+        var rules = ProfileBuilder.Rules(new(Guid.NewGuid(), "扩展", content), "Media");
+        Assert.Equal([nested + ",Media", regex + ",Media", "IP-SUFFIX,::1/128,Media,src,no-resolve",
+            "PROCESS-PATH-WILDCARD,*/demo,Media", "IN-PORT,8080,Media"], rules);
+    }
+
+    [Theory]
+    [InlineData("MATCH,DIRECT")]
+    [InlineData("DOMAIN,example.org,no-resolve")]
+    [InlineData("IP-CIDR,192.0.2.0/24,DIRECT")]
+    [InlineData("NOT,((NETWORK,TCP),(NETWORK,UDP))")]
+    [InlineData("AND,((NETWORK,TCP),(DOMAIN,invalid)")]
+    [InlineData("AND,((MATCH),(NETWORK,UDP))")]
+    public void RejectMalformedConditionsEvenAlongsideUnsupportedRules(string invalid)
+    {
+        Assert.Contains("第 3 行", Assert.Throws<InvalidDataException>(() =>
+            Imports.Read(false, "DOMAIN,ok.org\nURL-REGEX,foo\n" + invalid)).Message);
+    }
+
+    [Fact]
     public void Rules()
     {
         Assert.Equal(("DOMAIN-SUFFIX,example.org\nDOMAIN,test.org", "domain"),

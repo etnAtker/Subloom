@@ -20,7 +20,7 @@ Server 在 `DATA_DIR` 下维护一份 SQLite 数据库，启用外键检查，�
 | `users` | `Id, Name, NormalizedName, PasswordHash, Admin, DisabledAt, SessionVersion` | 用户、密码哈希和会话版本 |
 | `Agents` | `Id, Name, TokenHash, Enabled, LastSeen, Version` | 出口身份和最近上报信息。在线连接保存在进程内 |
 | `Mirrors` | `Id, Name, Original, Replacement` | 规则镜像前缀 |
-| `Resources` | `Id, OwnerId, Source, Enabled, Change, Url, Headers, UserAgent, AgentId, Format, Detected, Cron, Zone, NextFetchAt, LastCheckAt, LastSuccessAt, LastChangedAt, ETag, Error, RetryOnConnect, MirrorId` | 两类资源的公共状态、远程连接选项、调度、检测格式和上游 ETag |
+| `Resources` | `Id, OwnerId, Source, Enabled, Change, Url, Headers, UserAgent, AgentId, Format, Detected, Cron, Zone, NextFetchAt, LastCheckAt, LastSuccessAt, LastChangedAt, ETag, Error, RetryOnConnect, MirrorId, Notice` | 两类资源的公共状态、远程连接选项、调度、检测格式、上游 ETag 和导入提示 |
 | `Sources` | `Id, OwnerId, Name, Prefix, SnapshotId` | 订阅源及当前快照 |
 | `Rulesets` | `Id, OwnerId, Name, SnapshotId` | 规则碎片及当前快照 |
 | `Snapshots` | `Id, ResourceId, Content, Created, UserInfo, Digest` | 按资源存放的快照内容、流量信息和摘要 |
@@ -31,7 +31,7 @@ Server 在 `DATA_DIR` 下维护一份 SQLite 数据库，启用外键检查，�
 | `Builds` | `Id, RevisionId, Inputs, Content, ETag, Created, UserInfo` | 成品、输入快照 ID、下游 ETag 和流量头 |
 | `Links` | `Id, ProfileId, Token, Note, Revoked` | 设备链接及吊销状态 |
 | `AccessLogs` | `Id, TokenId, Created, Ip, Agent, Status` | 下载记录。`Agent` 是客户端 User-Agent |
-| `Tasks` | `Id, OwnerId, ResourceId, Trigger, Stage, Started, Ended, Error, MirrorName` | 资源更新或配置构建的任务结果 |
+| `Tasks` | `Id, OwnerId, ResourceId, Trigger, Stage, Started, Ended, Error, MirrorName, Notice` | 资源更新或配置构建的任务结果及导入提示 |
 | `Policies` | `Id, Revisions, Builds, Sources, Rulesets, Days` | 保留策略，固定使用记录 1 |
 
 ## 关联和约束
