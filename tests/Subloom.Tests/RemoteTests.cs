@@ -150,6 +150,7 @@ public class RemoteTests
     {
         var body = BuildTests.Local("HK").Content;
         var requested = 0;
+        string? receivedUserAgent = null;
         var mode = "ok";
         var download = 11;
         var builder = WebApplication.CreateBuilder();
@@ -162,6 +163,7 @@ public class RemoteTests
         upstream.MapGet("/", async ctx =>
         {
             Interlocked.Increment(ref requested);
+            receivedUserAgent = ctx.Request.Headers.UserAgent.ToString();
             if (mode == "redirect") { ctx.Response.Redirect("http://127.0.0.1/private"); return; }
             if (mode == "cached" && ctx.Request.Headers.IfNoneMatch == "\"A\"")
             {
@@ -214,6 +216,7 @@ public class RemoteTests
             Headers: "Authorization: Bearer private\nX-Private: private", MirrorId: mirror));
         Assert.Equal("快照", (await RefreshResource(a, $"rulesets/{remote}")).Stage);
         Assert.Equal("快照", (await Refresh()).Stage);
+        Assert.Equal("clash.meta/v1.19.36", receivedUserAgent);
         var rule = await Create(a, "rulesets", new ResourceInput("默认", "MATCH"));
         var profile = Document(src, rule) with
         {

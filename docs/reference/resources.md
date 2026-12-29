@@ -18,7 +18,7 @@
 | 规则格式 | `format`，`auto` | 远程规则可选 `auto`、`classical`、`domain` 和 `ipcidr`。实际解析格式由 `detected` 返回。订阅源自动识别 |
 | 更新计划 | `cron`，空 | 五段或六段 Cron，留空不定时拉取 |
 | 时区 | `zone`，页面新建取浏览器时区，接口省略时为 `UTC` | 填计划后显示。必须是 Server 能通过 `TimeZoneInfo` 查到的时区 ID，如 `UTC` 或 `Asia/Shanghai` |
-| User-Agent | `userAgent`，空 | 非空时覆盖“请求头”中的同名值 |
+| User-Agent | `userAgent`，空 | 非空时覆盖“请求头”中的同名值。两处均未指定时，远程订阅源使用 `clash.meta/v1.19.36`，远程规则碎片不发送此请求头。Server 直连和 Agent 使用相同规则 |
 | 请求头 | `headers`，空 | 多行字符串，每行一个 `名称: 值`。同名值可重复。界面位于“请求参数”内 |
 
 ### 定时拉取

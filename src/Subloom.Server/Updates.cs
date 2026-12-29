@@ -37,6 +37,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
             headers[pair[0]] = [.. headers.GetValueOrDefault(pair[0]) ?? [], pair[1]];
         }
         if (!string.IsNullOrWhiteSpace(r.UserAgent)) headers["User-Agent"] = [r.UserAgent];
+        else if (r.Source) headers.TryAdd("User-Agent", ["clash.meta/v1.19.36"]);
         if (r.ETag != null) headers["If-None-Match"] = [r.ETag];
         return headers;
     }

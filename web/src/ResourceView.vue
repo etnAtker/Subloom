@@ -491,7 +491,9 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
               <n-collapse
                 ><DisclosureItem title="请求参数">
                   <label
-                    >User-Agent<n-input v-model:value="form.userAgent"
+                    >User-Agent<n-input
+                      v-model:value="form.userAgent"
+                      :placeholder="source ? '默认使用 Mihomo UA' : '选填'"
                   /></label>
                   <label
                     >请求头<n-input

@@ -30,6 +30,33 @@ public class MirrorTests
     }
 
     [Fact]
+    public async Task UserAgentPrecedenceBeforeAgentDispatch()
+    {
+        var outlet = new Capture { Status = 502 };
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton<IOutlet>(outlet)));
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var response = await client.PostAsJsonAsync("/api/agents", new AgentInput("出口"));
+        var agentId = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        async Task<string?> FetchUa(string route, RemoteInput input)
+        {
+            var id = await Create(client, $"{route}/remote", input);
+            await RemoteTests.RefreshResource(client, $"{route}/{id}");
+            var (agent, job) = outlet.Requests.Last();
+            Assert.Equal(agentId, agent);
+            return job.Headers.GetValueOrDefault("User-Agent")?.Single();
+        }
+
+        var source = new RemoteInput("订阅", Origin, AgentId: agentId);
+        Assert.Equal("clash.meta/v1.19.36", await FetchUa("sources", source));
+        var custom = source with { Name = "请求头", Headers = "user-agent: Custom" };
+        Assert.Equal("Custom", await FetchUa("sources", custom));
+        Assert.Equal("Override", await FetchUa("sources", custom with { Name = "指定", UserAgent = "Override" }));
+        Assert.Null(await FetchUa("rulesets", source with { Name = "规则" }));
+    }
+
+    [Fact]
     public async Task RewriteBeforeDispatchAndKeepLastSnapshot()
     {
         var outlet = new Capture();
