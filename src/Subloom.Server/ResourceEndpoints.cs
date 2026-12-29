@@ -131,11 +131,12 @@ internal static partial class LibraryEndpoints
     {
         if (!PublicHttp.ValidUrl(input.Url) || string.IsNullOrWhiteSpace(input.Name))
             return Results.BadRequest("请填写名称和有效的 HTTPS 地址");
-        if (input.AgentId != null && !await db.Agents.AnyAsync(a => a.Enabled && a.Id == input.AgentId))
-            return Results.BadRequest("出口已禁用或不存在");
         var r = id == null ? new ResourceState { Id = Guid.NewGuid(), OwnerId = owner, Source = source }
             : await db.Resources.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == owner && x.Source == source && x.Url != null);
         if (r == null) return Results.NotFound();
+        if (input.AgentId != r.AgentId && input.AgentId != null &&
+            !await db.Agents.AnyAsync(a => a.Enabled && a.Id == input.AgentId))
+            return Results.BadRequest("出口已禁用或不存在");
         r.Url = input.Url;
         r.UserAgent = input.UserAgent;
         r.Headers = input.Headers;

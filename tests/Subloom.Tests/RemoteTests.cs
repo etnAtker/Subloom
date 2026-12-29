@@ -80,6 +80,25 @@ public class RemoteTests
         Assert.Contains((await a.GetFromJsonAsync<TaskLog[]>("/api/tasks"))!, t => t.Id == id && t.Error == null);
     }
 
+    [Fact]
+    public async Task DisabledOutletCanBeRetainedButNotAssigned()
+    {
+        await using var app = AccountTests.Start();
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var created = await client.PostAsJsonAsync("/api/agents", new AgentInput("出口"));
+        var agent = (await created.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var remote = new RemoteInput("测试", "https://example.invalid/", AgentId: agent);
+        var id = await Create(client, "rulesets/remote", remote);
+        (await client.PostAsync($"/api/agents/{agent}/disable", null)).EnsureSuccessStatusCode();
+        var edit = $"/api/rulesets/{id}/remote";
+        (await client.PutAsJsonAsync(edit, remote with { Name = "改名" })).EnsureSuccessStatusCode();
+        Assert.Equal("Agent 离线", (await RefreshResource(client, $"rulesets/{id}")).Error);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/sources/remote", remote)).StatusCode);
+        (await client.PutAsJsonAsync(edit, remote with { AgentId = null })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PutAsJsonAsync(edit, remote)).StatusCode);
+    }
+
     internal static async Task<TaskLog> RefreshResource(HttpClient a, string resource)
     {
         var response = await a.PostAsync($"/api/{resource}/refresh", null);
