@@ -43,7 +43,7 @@ internal static partial class LibraryEndpoints
                 var owner = Owner(user);
                 if (!await db.Resources.AnyAsync(r => r.Id == id && r.OwnerId == owner && r.Source == source &&
                     r.Url != null && r.Enabled)) return Results.NotFound();
-                return Results.Accepted(value: new { taskId = updates.Start(id, "手动") });
+                return Results.Accepted(value: new { taskId = updates.Start(id, owner, "手动") });
             });
         }
         api.MapPost("/resources/refresh", async (Guid[] ids, Accounts db, ClaimsPrincipal user, Updates updates) =>
@@ -51,8 +51,10 @@ internal static partial class LibraryEndpoints
             var owner = Owner(user);
             var rows = await db.Resources.Where(r => r.OwnerId == owner && r.Enabled && r.Url != null && ids.Contains(r.Id))
                 .Select(r => r.Id).ToArrayAsync();
-            return Results.Accepted(value: rows.Select(id => updates.Start(id, "批量")).ToArray());
+            return Results.Accepted(value: rows.Select(id => updates.Start(id, owner, "批量")).ToArray());
         });
+        api.MapPost("/tasks/running", (Guid[] ids, ClaimsPrincipal user, Updates updates) =>
+            updates.Running(Owner(user), ids));
         api.MapGet("/tasks", async (int? offset, int? limit, Guid? id, string? stage, DateTime? since, Accounts db, ClaimsPrincipal user) =>
         {
             var owner = Owner(user);

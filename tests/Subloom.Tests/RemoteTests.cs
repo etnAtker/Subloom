@@ -49,6 +49,37 @@ public class RemoteTests
         Assert.Equal(200, (await last).Status);
     }
 
+    [Fact]
+    public async Task PollOnlyOwnActiveRefreshIdsAndKeepHistoryIndependent()
+    {
+        var handler = new HeldRequest();
+        using var http = new PublicHttp(new Limits(), handler);
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s => s.AddSingleton(http)));
+        using var a = app.CreateClient();
+        using var b = app.CreateClient();
+        await Login(a, new("admin", "admin-test"));
+        var member = new Credentials("friend", "friend-test");
+        (await a.PostAsJsonAsync("/api/users", member)).EnsureSuccessStatusCode();
+        await Login(b, member, false);
+        var resource = await Create(a, "rulesets/remote", new RemoteInput("规则", "https://example.org/hold"));
+        var started = await a.PostAsJsonAsync("/api/resources/refresh", new[] { resource });
+        var id = Assert.Single((await started.Content.ReadFromJsonAsync<Guid[]>())!);
+        var ids = Enumerable.Range(0, 205).Select(_ => Guid.NewGuid()).Append(id).ToArray();
+        async Task<Guid[]> Running(HttpClient client)
+        {
+            var response = await client.PostAsJsonAsync("/api/tasks/running", ids);
+            return (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Guid[]>())!;
+        }
+        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(id, Assert.Single(await Running(a)));
+        Assert.Empty(await Running(b));
+        handler.Release.SetResult();
+        using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while ((await Running(a)).Length > 0) await Task.Delay(20, wait.Token);
+        Assert.Contains((await a.GetFromJsonAsync<TaskLog[]>("/api/tasks"))!, t => t.Id == id && t.Error == null);
+    }
+
     internal static async Task<TaskLog> RefreshResource(HttpClient a, string resource)
     {
         var response = await a.PostAsync($"/api/{resource}/refresh", null);

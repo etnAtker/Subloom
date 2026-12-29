@@ -160,12 +160,12 @@ async function refresh(ids: string[]) {
   if (!pending.length) return;
   for (const key of pending) refreshing.value.add(key);
   try {
-    const tasks: string[] = await s.api("resources/refresh", pending);
-    for (let i = 0; i < 60; i++) {
+    const owner = s.session?.user?.id;
+    let tasks: string[] = await s.api("resources/refresh", pending);
+    while (tasks.length) {
       await new Promise((r) => setTimeout(r, 550));
-      const logs = await s.api("tasks");
-      if (tasks.every((t) => logs.some((log: { id: string }) => log.id === t)))
-        break;
+      if (s.session?.user?.id !== owner) return;
+      tasks = await s.api("tasks/running", tasks);
     }
     await s.refresh();
   } catch (e) {

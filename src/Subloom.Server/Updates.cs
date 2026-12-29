@@ -20,7 +20,7 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
     ILogger<LibraryProfile> builds)
     : BackgroundService
 {
-    private readonly ConcurrentDictionary<Guid, Guid> running = new();
+    private readonly ConcurrentDictionary<Guid, (Guid Id, Guid Owner)> running = new();
     internal static DateTime? Next(ResourceState r) => string.IsNullOrWhiteSpace(r.Cron) || !r.Enabled ? null :
         CronExpression.Parse(r.Cron, r.Cron.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length == 6
             ? CronFormat.IncludeSeconds : CronFormat.Standard).GetNextOccurrence(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById(r.Zone));
@@ -41,10 +41,13 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
         return headers;
     }
 
-    public Guid Start(Guid id, string trigger)
+    public Guid[] Running(Guid owner, Guid[] ids) =>
+        running.Values.Where(t => t.Owner == owner).Select(t => t.Id).Intersect(ids).ToArray();
+
+    public Guid Start(Guid id, Guid owner, string trigger)
     {
         var task = Guid.NewGuid();
-        var actual = running.GetOrAdd(id, task);
+        var actual = running.GetOrAdd(id, (task, owner)).Id;
         if (actual == task) _ = Run(id, task, trigger, stopping);
         return actual;
     }
@@ -60,8 +63,8 @@ internal sealed class Updates(IServiceScopeFactory scopes, IOutlet outlet, Limit
                 await using var scope = scopes.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<Accounts>();
                 var due = await db.Resources.Where(r => r.Enabled && r.Url != null && r.NextFetchAt <= DateTime.UtcNow)
-                    .Select(r => r.Id).ToArrayAsync(stoppingToken);
-                foreach (var id in due) Start(id, "定时");
+                    .Select(r => new { r.Id, r.OwnerId }).ToArrayAsync(stoppingToken);
+                foreach (var r in due) Start(r.Id, r.OwnerId, "定时");
                 var pending = await db.Profiles.Where(p => p.Pending).Select(p => p.Id).ToArrayAsync(stoppingToken);
                 await LibraryEndpoints.Rebuild(db, pending, "自动", builds);
             }
