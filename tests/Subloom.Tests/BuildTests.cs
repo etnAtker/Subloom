@@ -10,6 +10,21 @@ public class BuildTests
         $"- {{name: {name}, type: ss, server: example.org, port: 443, cipher: aes-128-gcm, password: '0012'}}");
 
     [Fact]
+    public void InfoNameIsReservedOnlyWhenThereAreLabels()
+    {
+        var source = Local("HK");
+        var rules = new Ruleset(Guid.NewGuid(), "兜底", "MATCH");
+        var profile = SharingTests.Document(source.Id, rules.Id) with
+        {
+            InfoOptions = new(true, new("代理", "total", true, true, true, true, true))
+        };
+        var yaml = YamlConfig.Mapping(ProfileBuilder.Build(profile, [source], [rules]));
+        Assert.Single(((YamlSequenceNode)yaml["proxy-groups"]).Children);
+        var remote = source with { Remote = true, UserInfo = "total=1000" };
+        Assert.Throws<InvalidDataException>(() => ProfileBuilder.Build(profile, [remote], [rules]));
+    }
+
+    [Fact]
     public void PreviewKeepsOtherCollectionsUsableAfterAnInvalidFilter()
     {
         var source = Local("HK-01");

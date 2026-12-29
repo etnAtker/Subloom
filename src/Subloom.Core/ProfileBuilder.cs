@@ -143,11 +143,12 @@ public static class ProfileBuilder
         var proxies = new YamlSequenceNode(used.Values.Select(n => n.Data));
         if (profile.InfoOptions?.Group is InfoGroup info)
         {
-            if (string.IsNullOrWhiteSpace(info.Name) || !names.Add(info.Name))
+            var lines = SubscriptionInfo.Labels(info, sources.Where(s =>
+                s.Remote && profile.SourceIds.Contains(s.Id)).ToArray(), builtAt ?? DateTimeOffset.UnixEpoch);
+            if (lines.Count > 0 && (string.IsNullOrWhiteSpace(info.Name) || !names.Add(info.Name)))
                 throw new InvalidDataException("信息组名称为空或冲突");
             var labels = new YamlSequenceNode();
-            foreach (var label in SubscriptionInfo.Labels(info, sources.Where(s =>
-                s.Remote && profile.SourceIds.Contains(s.Id)).ToArray(), builtAt ?? DateTimeOffset.UnixEpoch))
+            foreach (var label in lines)
             {
                 var name = label;
                 for (var i = 2; !names.Add(name); i++) name = $"{label} ({i})";

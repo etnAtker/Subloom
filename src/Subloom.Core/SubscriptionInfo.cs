@@ -29,7 +29,7 @@ public static class SubscriptionInfo
         return text.Length > 0 ? text : null;
     }
 
-    public static IEnumerable<string> Labels(InfoGroup group, Source[] sources, DateTimeOffset now)
+    public static IReadOnlyList<string> Labels(InfoGroup group, Source[] sources, DateTimeOffset now)
     {
         var lines = new List<string>();
         string Size(decimal bytes) => (bytes / 1073741824m).ToString("0.##", CultureInfo.InvariantCulture) + " GiB";
