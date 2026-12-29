@@ -1,0 +1,170 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Subloom.Contracts;
+using Subloom.Core;
+using Subloom.Server;
+using Xunit;
+using static Subloom.Tests.SharingTests;
+
+namespace Subloom.Tests;
+
+public class RemoteTests
+{
+    internal static async Task<TaskLog> RefreshResource(HttpClient a, string resource)
+    {
+        var response = await a.PostAsync($"/api/{resource}/refresh", null);
+        var task = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("taskId").GetGuid();
+        for (int i = 0; i < 100; i++)
+        {
+            var logs = await a.GetFromJsonAsync<TaskLog[]>("/api/tasks");
+            if (logs!.FirstOrDefault(t => t.Id == task) is TaskLog result) return result;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException();
+    }
+
+    [Theory]
+    [InlineData(SocketError.HostNotFound, "DNS 解析失败")]
+    [InlineData(SocketError.ConnectionRefused, "连接失败 (ConnectionRefused)")]
+    public async Task ReportsConnectionReasonWithoutUpstreamSecrets(SocketError code, string reason)
+    {
+        using var http = new PublicHttp(new Limits(), new SocketsHttpHandler { ConnectCallback = (_, _) => throw new SocketException((int)code) });
+        var job = new Fetch(Guid.NewGuid(), "https://example.org/secret", [], DateTime.UtcNow.AddSeconds(5), 1024, 0);
+        var result = await http.SendAsync(job, CancellationToken.None);
+        Assert.Equal(reason, result.Describe());
+    }
+
+    [Fact]
+    public async Task ControlledUpstreamConditionalRefreshAndRestore()
+    {
+        var body = BuildTests.Local("HK").Content;
+        var requested = 0;
+        var mode = "ok";
+        var download = 11;
+        var builder = WebApplication.CreateBuilder();
+        using var key = RSA.Create(2048);
+        var certRequest = new CertificateRequest("CN=localhost", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        using var generated = certRequest.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddHours(1));
+        using var cert = X509CertificateLoader.LoadPkcs12(generated.Export(X509ContentType.Pfx), null);
+        builder.WebHost.ConfigureKestrel(k => k.Listen(IPAddress.Loopback, 0, l => l.UseHttps(cert)));
+        await using var upstream = builder.Build();
+        upstream.MapGet("/", async ctx =>
+        {
+            Interlocked.Increment(ref requested);
+            if (mode == "redirect") { ctx.Response.Redirect("http://127.0.0.1/private"); return; }
+            if (mode == "cached" && ctx.Request.Headers.IfNoneMatch == "\"A\"")
+            {
+                ctx.Response.StatusCode = 304;
+                return;
+            }
+            ctx.Response.Headers.ETag = "\"A\"";
+            ctx.Response.Headers["Subscription-Userinfo"] = $"upload=5; download={download}; total=900";
+            await ctx.Response.WriteAsync(mode == "error" ? "<html>" : body);
+        });
+        upstream.MapGet("/origin", (HttpContext ctx) =>
+        {
+            if (ctx.Request.Headers.Authorization != "Basic dXNlcjpwYXNz" ||
+                !ctx.Request.Headers.GetCommaSeparatedValues("X-Private").SequenceEqual(["one", "two"]))
+                return Results.BadRequest();
+            return Results.Redirect($"https://localhost:{ctx.Connection.LocalPort}/destination");
+        });
+        upstream.MapGet("/destination", (HttpContext ctx) =>
+            ctx.Request.Headers.UserAgent == "Subloom-Test" && !ctx.Request.Headers.ContainsKey("Authorization")
+            && !ctx.Request.Headers.ContainsKey("X-Private") && !ctx.Request.Headers.ContainsKey("Cookie")
+                ? Results.Ok() : Results.BadRequest());
+        upstream.MapGet("/mirror/{**path}", (HttpContext ctx) =>
+            ctx.Request.Path == "/mirror/https://example.org/a.list" && ctx.Request.Query["ref"] == "main" &&
+            !ctx.Request.Headers.ContainsKey("Authorization") && !ctx.Request.Headers.ContainsKey("X-Private")
+                ? Results.Text("DOMAIN,example.org") : Results.BadRequest());
+        await upstream.StartAsync();
+        var upstreamUrl = upstream.Urls.Single();
+        using var http = new PublicHttp(new Limits(), new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            SslOptions = { RemoteCertificateValidationCallback = (_, presented, _, _) => cert.Equals(presented) }
+        });
+        var origin = new UriBuilder(upstreamUrl) { UserName = "user", Password = "pass", Path = "/origin" };
+        var redirected = await http.SendAsync(new Fetch(Guid.NewGuid(), origin.Uri.AbsoluteUri,
+            new() { ["User-Agent"] = ["Subloom-Test"], ["X-Private"] = ["one", "two"], ["Cookie"] = ["test=1"] },
+            DateTime.UtcNow.AddSeconds(5), 1024, 1), default);
+        Assert.Equal(200, redirected.Status);
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b =>
+            b.ConfigureServices(services => services.AddSingleton(http)));
+        using var a = app.CreateClient();
+        await Login(a, new("user", "test-12345"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync("/api/sources/remote",
+            new RemoteInput("不安全", "http://example.org/"))).StatusCode);
+        var src = await Create(a, "sources/remote", new RemoteInput("上游", upstreamUrl,
+            Headers: "X-Test: first\nX-Test: second", Cron: "0 0 0 1 1 *"));
+        Task<TaskLog> Refresh() => RefreshResource(a, $"sources/{src}");
+        var mirror = await Create(a, "mirrors", new MirrorInput("本地镜像", "https://", upstreamUrl + "/mirror/https://"));
+        var remote = await Create(a, "rulesets/remote", new RemoteInput("镜像规则", "https://example.org/a.list?ref=main",
+            Headers: "Authorization: Bearer private\nX-Private: private", MirrorId: mirror));
+        Assert.Equal("快照", (await RefreshResource(a, $"rulesets/{remote}")).Stage);
+        Assert.Equal("快照", (await Refresh()).Stage);
+        var rule = await Create(a, "rulesets", new ResourceInput("默认", "MATCH"));
+        var profile = Document(src, rule) with
+        {
+            InfoOptions = new(true,
+            new InfoGroup("流量", "both", true, true, true, true, true))
+        };
+        var p = await Create(a, "profiles", new Draft(null, "Test", 0, profile));
+        await Create(a, $"profiles/{p}/publish?version=1", new { });
+        var token = await Create(a, $"profiles/{p}/tokens", new TokenInput("test"));
+        var url = await a.GetStringAsync($"/api/tokens/{token}");
+        var first = await a.GetAsync(url);
+        Assert.Equal("download=11; total=900; upload=5", first.Headers.GetValues("Subscription-Userinfo").Single());
+        Assert.Contains("流量", await first.Content.ReadAsStringAsync());
+        Assert.Equal(1, requested);
+        mode = "cached";
+        Assert.Equal("未变化", (await Refresh()).Stage);
+        mode = "ok";
+        Assert.Equal("未变化", (await Refresh()).Stage);
+        download = 50;
+        Assert.Equal("快照", (await Refresh()).Stage);
+        for (var i = 0; i < 60 && (await a.GetAsync(url)).Headers.ETag?.Tag == first.Headers.ETag?.Tag; i++)
+            await Task.Delay(100);
+        var updated = await a.GetAsync(url);
+        Assert.NotEqual(first.Headers.ETag, updated.Headers.ETag);
+        Assert.Contains("download=50", updated.Headers.GetValues("Subscription-Userinfo").Single());
+        mode = "error";
+        Assert.NotNull((await Refresh()).Error);
+        mode = "redirect";
+        Assert.Equal("不允许降级到 HTTP", (await Refresh()).Error);
+        Assert.Equal(updated.Headers.ETag, (await a.GetAsync(url)).Headers.ETag);
+        mode = "ok";
+        var limited = await http.SendAsync(new Fetch(Guid.NewGuid(), upstreamUrl, [],
+            DateTime.UtcNow.AddSeconds(5), 10, 0), default);
+        Assert.Equal("响应正文超限", limited.Describe());
+        var tasks = await a.GetFromJsonAsync<TaskLog[]>("/api/tasks?limit=2");
+        Assert.Equal(tasks![1].Id, Assert.Single((await a.GetFromJsonAsync<TaskLog[]>("/api/tasks?offset=1&limit=1"))!).Id);
+        var access = $"/api/tokens/{token}/logs";
+        var logs = await a.GetFromJsonAsync<Access[]>(access + "?limit=2");
+        Assert.Equal(logs![1].Id, Assert.Single((await a.GetFromJsonAsync<Access[]>(access + "?limit=1&offset=1"))!).Id);
+        (await a.PutAsJsonAsync("/api/maintenance/retention", new Retention(1, 0, 0, 0, 0, 0))).EnsureSuccessStatusCode();
+        var cleanup = await a.PostAsync("/api/maintenance/cleanup", null);
+        Assert.Equal(0, await cleanup.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<int>());
+        (await a.PutAsJsonAsync("/api/maintenance/retention", new Retention(1, 1, 1, 1, 1, 1))).EnsureSuccessStatusCode();
+        (await a.PostAsync("/api/maintenance/cleanup", null)).EnsureSuccessStatusCode();
+        var file = await (await a.PostAsync("/api/maintenance/backup", null)).EnsureSuccessStatusCode().Content.ReadAsStringAsync();
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<Accounts>();
+        var dir = Path.GetDirectoryName(Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions
+            .GetDbConnection(db.Database).DataSource)!;
+        var restored = Directory.CreateDirectory(Path.Combine(dir, "restore")).FullName;
+        File.Copy(Path.Combine(dir, "backups", file), Path.Combine(restored, "subloom.db"));
+        await using var second = factory.WithWebHostBuilder(b => b.UseSetting("DATA_DIR", restored));
+        using var client = second.CreateClient();
+        Assert.Equal(updated.Headers.ETag, (await client.GetAsync(url)).Headers.ETag);
+    }
+}

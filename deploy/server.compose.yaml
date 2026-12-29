@@ -1,0 +1,15 @@
+services:
+  server:
+    image: "${SUBLOOM_IMAGE:?请设置 SUBLOOM_IMAGE}"
+    command: ["server"]
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      DATA_DIR: /data
+      TRUSTED_PROXIES: "${TRUSTED_PROXIES:-}"
+    volumes:
+      - subloom-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+volumes:
+  subloom-data:

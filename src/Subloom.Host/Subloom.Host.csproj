@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Web" TreatAsLocalProperty="_SiteRoot">
+  <PropertyGroup>
+    <UseAppHost>false</UseAppHost>
+    <_SiteRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/../../dist'))</_SiteRoot>
+    <PublishDir>$(_SiteRoot)/</PublishDir>
+  </PropertyGroup>
+  <Target Name="CleanSite" BeforeTargets="PrepareForBuild;PrepareForPublish"
+          Condition="'$(_IsPublishing)' == 'true' and '$([MSBuild]::NormalizeDirectory($(PublishDir)))' == '$([MSBuild]::NormalizeDirectory($(_SiteRoot)))' and Exists('$(_SiteRoot)')">
+    <Error Condition="$([System.IO.File]::GetAttributes($(_SiteRoot)).ToString().Contains('ReparsePoint'))" Text="dist must not be a link." />
+    <Error Condition="Exists('$(_SiteRoot)/data') or Exists('$(_SiteRoot)/subloom.db')" Text="dist contains application data. Move it outside dist before publishing." />
+    <Message Importance="high" Text="Cleaning $(_SiteRoot)" />
+    <RemoveDir Directories="$(_SiteRoot)" />
+  </Target>
+  <ItemGroup>
+    <PackageReference Include="Serilog.Extensions.Logging" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <ProjectReference Include="../Subloom.Server/Subloom.Server.csproj" />
+    <ProjectReference Include="../Subloom.Agent/Subloom.Agent.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="PublishWeb" AfterTargets="ComputeFilesToPublish">
+    <Exec Condition="'$(SkipWebBuild)' != 'true'" WorkingDirectory="../../web" Command="bun run build" />
+    <ItemGroup>
+      <WebAsset Include="../../web/dist/**/*" />
+      <ResolvedFileToPublish Include="@(WebAsset)" RelativePath="wwwroot/%(WebAsset.RecursiveDir)%(WebAsset.Filename)%(WebAsset.Extension)" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+  </Target>
+</Project>

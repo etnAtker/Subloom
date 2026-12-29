@@ -1,0 +1,17 @@
+**
+!Directory.*.props
+!global.json
+!LICENSE
+!THIRD-PARTY-NOTICES.txt
+!src/
+!src/**
+!web/
+!web/**
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/test-results
+**/.env*
+**/data
+**/*.db*

@@ -1,0 +1,12 @@
+services:
+  agent:
+    image: "${SUBLOOM_IMAGE:?请设置 SUBLOOM_IMAGE}"
+    command: ["agent"]
+    environment:
+      SERVER_URL: "${SERVER_URL:?请设置 HTTPS 服务地址}"
+      AGENT_TOKEN: "${AGENT_TOKEN:?请填写独立 Agent 凭据}"
+      FETCH_CAPACITY: "4"
+      FETCH_TIMEOUT: "30"
+      FETCH_MAX_BYTES: "16777216"
+      FETCH_REDIRECTS: "5"
+    restart: unless-stopped

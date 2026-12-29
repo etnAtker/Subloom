@@ -1,0 +1,49 @@
+{
+  "name": "subloom",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/check-templates.js && vue-tsc --noEmit && vite build",
+    "test": "vitest run src",
+    "e2e": "playwright test",
+    "api": "openapi-typescript http://localhost:5080/openapi/v1.json -o src/api.d.ts",
+    "lint": "node scripts/check-templates.js && eslint src e2e *.config.ts scripts --max-warnings 0",
+    "lint:fix": "eslint src e2e *.config.ts scripts --fix && node scripts/check-templates.js",
+    "typecheck": "vue-tsc --noEmit",
+    "format": "prettier --write src e2e scripts *.config.*"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-yaml": "^6.1.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
+    "codemirror": "^6.0.2",
+    "lucide-vue-next": "^0.525.0",
+    "naive-ui": "^2.42.0",
+    "pinia": "^3.0.3",
+    "sortablejs": "^1.15.7",
+    "vue": "^3.5.17",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.0",
+    "@types/node": "22",
+    "@types/sortablejs": "^1.15.9",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "@vue/compiler-dom": "3.5.48",
+    "eslint": "^9.30.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-vue": "^10.2.0",
+    "openapi-typescript": "^7.8.0",
+    "prettier": "^3.6.0",
+    "typescript": "~5.9.2",
+    "typescript-eslint": "^8.36.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.4",
+    "vue-tsc": "^3.0.0"
+  }
+}

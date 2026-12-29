@@ -1,0 +1,282 @@
+.resource-columns {
+  display: grid;
+  grid-template-columns: clamp(220px, 27%, 318px) minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  height: calc(100dvh - 184px);
+  min-height: 460px;
+  overflow: hidden;
+}
+.resource-nav {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-right: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 45%, var(--surface));
+  padding: 14px 10px;
+}
+.resource-find,
+.resource-item,
+.resource-options,
+.resource-save,
+.reference-entry,
+.resource-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.resource-find {
+  padding-inline: 4px;
+  gap: 6px;
+}
+.resource-find .n-button {
+  padding-inline: 8px;
+}
+.resource-items,
+.resource-editor {
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.resource-items {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.resource-item {
+  border: 0;
+  color: inherit;
+  background: transparent;
+  border-radius: 8px;
+  padding: 12px 10px;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+.resource-item > svg {
+  flex: none;
+  color: var(--muted);
+}
+.resource-item > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+.resource-item:hover,
+.resource-item[aria-current] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  color: var(--accent);
+}
+.resource-item[aria-current] > svg {
+  color: inherit;
+}
+.resource-item small,
+.resource-time,
+.resource-editor h2 small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.resource-editor {
+  container-type: inline-size;
+  --pad: clamp(16px, 2vw, 24px);
+  padding: var(--pad);
+  scroll-padding-block: 20px 90px;
+}
+.resource-editor h2 small {
+  margin-left: 12px;
+  color: var(--accent);
+}
+.resource-options,
+.resource-time,
+.resource-save {
+  flex-wrap: wrap;
+}
+.resource-options {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+  gap: 8px;
+  justify-content: space-between;
+}
+.resource-options .n-button {
+  padding-inline: 10px;
+}
+.resource-time {
+  gap: 8px 24px;
+  margin: 12px 0 18px;
+}
+.resource-time b {
+  font-weight: 500;
+  color: var(--ink);
+}
+.resource-save {
+  position: sticky;
+  bottom: calc(-1 * var(--pad));
+  background: var(--surface);
+  z-index: 2;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+  justify-content: flex-end;
+}
+.resource-editor .resource-back {
+  display: none;
+}
+.resource-editor .editor {
+  --editor-height: 260px;
+}
+.resource-editor .n-input,
+.resource-find .n-input,
+.resource-save .grow {
+  min-width: 0;
+}
+.resource-workspace,
+.batch-body,
+.batch-fields,
+.batch-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+.batch-entry {
+  gap: 10px;
+  padding: 16px;
+  background: color-mix(in srgb, var(--accent) 4%, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.batch-entry + .batch-entry {
+  margin-top: 12px;
+  border: 0;
+}
+
+.batch-fields > .n-button {
+  justify-self: start;
+}
+.batch-body .resource-save span:first-child {
+  margin-right: auto;
+}
+.reference-entry {
+  margin-top: 14px;
+}
+.reference-entry b {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .resource-columns {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .resource-nav {
+    border: 0;
+  }
+  .show-detail .resource-nav,
+  .resource-workspace:not(.show-detail) .resource-editor,
+  .show-detail .resource-toolbar {
+    display: none;
+  }
+  .resource-editor .resource-back {
+    display: inline-flex;
+    margin-bottom: 8px;
+  }
+  .resource-save {
+    bottom: 0;
+    padding: 10px 0;
+  }
+  .resource-editor {
+    overflow: visible;
+  }
+  .resource-items {
+    max-height: 68dvh;
+  }
+  .resource-commands .n-button {
+    min-width: 44px;
+  }
+  .resource-editor h2 {
+    font-size: 15px;
+  }
+  .resource-item {
+    flex-wrap: wrap;
+  }
+  .resource-toolbar .row {
+    gap: 6px;
+  }
+  .resource-toolbar .n-button,
+  .resource-save .n-button {
+    padding-inline: 9px;
+  }
+}
+.resource-commands {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.resource-editor > .n-alert {
+  margin-bottom: 16px;
+}
+.resource-save .n-button {
+  flex-shrink: 0;
+}
+.resource-editor .n-button.resource-back {
+  min-height: var(--control);
+}
+.batch-body h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.batch-defaults {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.batch-entry.custom {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.batch-entry .n-checkbox {
+  justify-self: start;
+}
+.entry-fields {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+.entry-fields:has(.address) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+}
+@container (max-width:510px) {
+  .entry-fields:has(.address) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .entry-fields .address {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .resource-options .n-button {
+    padding-inline: 6px;
+  }
+  .batch-body .resource-save > span:not(:empty) {
+    flex-basis: 100%;
+  }
+  .resource-options h2 {
+    font-size: 15px;
+  }
+}
+@media (min-width: 768px) and (max-width: 991px) {
+  .resource-columns {
+    grid-template-columns: 212px minmax(0, 1fr);
+  }
+}

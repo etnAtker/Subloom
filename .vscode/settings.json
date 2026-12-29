@@ -1,0 +1,4 @@
+{
+  "eslint.workingDirectories": ["./web"],
+  "eslint.validate": ["javascript", "typescript", "vue"]
+}

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Subloom.Agent/Subloom.Agent.csproj" />
+    <Project Path="src/Subloom.Contracts/Subloom.Contracts.csproj" />
+    <Project Path="src/Subloom.Core/Subloom.Core.csproj" />
+    <Project Path="src/Subloom.Host/Subloom.Host.csproj" />
+    <Project Path="src/Subloom.Server/Subloom.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Subloom.Tests/Subloom.Tests.csproj" />
+  </Folder>
+</Solution>

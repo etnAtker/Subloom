@@ -1,0 +1,160 @@
+name: Subloom
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    outputs:
+      channel: ${{ steps.version.outputs.channel }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: 识别发布标签
+        id: version
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          if [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "channel=stable" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*$ ]]; then
+            echo "channel=preview" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.2.23
+      - uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.*.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('web/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+      - run: bun install --cwd web --frozen-lockfile
+      - run: dotnet test -c Release -r linux-x64
+      - run: bun run --cwd web lint
+      - run: bun run --cwd web test
+      - name: 发布已测试的后端并构建管理端
+        run: dotnet publish src/Subloom.Host -c Release -r linux-x64 --self-contained false --no-build
+      - run: bunx playwright install --with-deps chromium
+        working-directory: web
+      - run: bun run --cwd web e2e
+        env:
+          BROWSER_CHANNEL: chromium
+      - name: 准备 Linux x64 镜像内容
+        run: |
+          mkdir packages
+          mv dist packages/amd64
+          cp LICENSE THIRD-PARTY-NOTICES.txt packages/amd64/
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-contexts: packages=./packages
+          platforms: linux/amd64
+          tags: subloom:verify
+          load: true
+          cache-from: type=gha,scope=subloom-amd64
+          cache-to: type=gha,scope=subloom-amd64,mode=max
+      - run: ./tests/ContainerSmoke.ps1
+        shell: pwsh
+      - name: 打包 Linux 和 Windows 的 x64、ARM64 应用
+        if: steps.version.outputs.channel
+        shell: pwsh
+        run: ./.github/scripts/package.ps1
+      - uses: actions/upload-artifact@v6
+        if: steps.version.outputs.channel
+        with:
+          name: release-packages
+          path: release/*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  verify-arm64:
+    needs: verify
+    if: needs.verify.outputs.channel
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-packages
+          path: release
+      - run: |
+          mkdir packages
+          unzip -q "release/Subloom-$GITHUB_REF_NAME-linux-arm64.zip" -d packages/arm64
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-contexts: packages=./packages
+          platforms: linux/arm64
+          tags: subloom:verify
+          load: true
+          cache-from: type=gha,scope=subloom-arm64
+          cache-to: type=gha,scope=subloom-arm64,mode=max
+      - run: ./tests/ContainerSmoke.ps1
+        shell: pwsh
+
+  publish:
+    needs: [verify, verify-arm64]
+    if: needs.verify.outputs.channel
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-packages
+          path: release
+      - name: 复用已验证的两份 Linux 应用
+        run: |
+          mkdir packages
+          unzip -q "release/Subloom-$GITHUB_REF_NAME-linux-x64.zip" -d packages/amd64
+          unzip -q "release/Subloom-$GITHUB_REF_NAME-linux-arm64.zip" -d packages/arm64
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/metadata-action@v6
+        id: meta
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: type=ref,event=tag
+          flavor: latest=${{ needs.verify.outputs.channel == 'stable' }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          build-contexts: packages=./packages
+          platforms: linux/amd64,linux/arm64
+          cache-from: |
+            type=gha,scope=subloom-amd64
+            type=gha,scope=subloom-arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: 创建 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ needs.verify.outputs.channel }}
+        run: |
+          flags=(--latest)
+          if [[ "$CHANNEL" == preview ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" release/*.zip --verify-tag --generate-notes "${flags[@]}"
