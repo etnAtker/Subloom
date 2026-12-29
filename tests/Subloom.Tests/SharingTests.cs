@@ -55,8 +55,12 @@ public class SharingTests
         await Create(b, $"profiles/{copy}/publish?version=1", new { });
         var link = await Create(b, $"profiles/{copy}/tokens", new TokenInput("phone"));
         var path = await b.GetStringAsync($"/api/tokens/{link}");
-        var original = await b.GetAsync(path);
+        using var forwarded = new HttpRequestMessage(HttpMethod.Get, path);
+        forwarded.Headers.Add("X-Forwarded-For", "192.0.2.8, 192.0.2.42");
+        forwarded.Headers.Add("X-Forwarded-Proto", "http, https");
+        var original = await b.SendAsync(forwarded);
         Assert.Equal(HttpStatusCode.OK, original.StatusCode);
+        Assert.Equal("192.0.2.42", Assert.Single((await b.GetFromJsonAsync<Access[]>($"/api/tokens/{link}/logs"))!).Ip);
         (await a.DeleteAsync($"{grant}/{bob}")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.OK, (await b.GetAsync(path)).StatusCode);
         (await a.PutAsJsonAsync($"/api/sources/{src}", new ResourceInput("节点", BuildTests.Local("JP").Content)))

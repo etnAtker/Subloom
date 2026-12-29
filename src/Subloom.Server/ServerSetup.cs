@@ -75,19 +75,14 @@ public static class ServerSetup
 
         var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Subloom.Server");
         log.LogInformation("数据库迁移完成，数据目录 {Directory}", app.Configuration["DATA_DIR"]);
-        if (app.Configuration["TRUSTED_PROXIES"] is { Length: > 0 } proxies)
+        var forwarded = new ForwardedHeadersOptions
         {
-            var options = new ForwardedHeadersOptions
-            {
-                ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
-                    | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
-            };
-            options.KnownProxies.Clear();
-            options.KnownIPNetworks.Clear();
-            foreach (var ip in proxies.Split(',', StringSplitOptions.TrimEntries))
-                options.KnownProxies.Add(System.Net.IPAddress.Parse(ip));
-            app.UseForwardedHeaders(options);
-        }
+            ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto
+        };
+        forwarded.KnownProxies.Clear();
+        forwarded.KnownIPNetworks.Clear();
+        app.UseForwardedHeaders(forwarded);
         if (app.Environment.IsDevelopment()) app.MapOpenApi();
         app.UseDefaultFiles();
         app.UseStaticFiles(new StaticFileOptions
