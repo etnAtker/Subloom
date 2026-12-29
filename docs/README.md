@@ -23,7 +23,7 @@
 
 - [功能清单与实现入口](reference/features.md) · [界面操作与快捷键](interface.md)
 - [启动参数、环境变量、日志和数据保留](reference/runtime.md)
-- [资源表单、请求头、Cron 和镜像参数](reference/resources.md) · [节点和规则输入格式](compatibility.md)
+- [资源表单、请求头、更新计划和镜像参数](reference/resources.md) · [节点和规则输入格式](compatibility.md)
 - [配置字段、基础预设、覆写、策略和订阅信息](reference/profile.md)
 - [HTTP 接口](reference/api.md) · [数据目录和 SQLite 结构](reference/database.md)
 - [示例和验证范围](reference/verification.md)

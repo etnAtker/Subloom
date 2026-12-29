@@ -564,6 +564,17 @@ test("远程批量解析、单独设置、后台刷新", async ({ page }) => {
   await click("规则碎片");
   await click("批量添加");
   await page.locator(".batch-body").getByText("远程", { exact: true }).click();
+  const defaults = page.locator(".batch-defaults");
+  const chooseOption = (text: string) =>
+    page
+      .locator(".n-base-select-option:visible")
+      .getByText(text, { exact: true })
+      .click();
+  await expect(defaults.getByLabel("更新计划")).toContainText("仅手动");
+  await defaults.getByLabel("更新计划").click();
+  await chooseOption("按间隔");
+  await defaults.getByLabel("执行分钟").click();
+  await chooseOption("05 分");
   await page.getByLabel("拉取出口").click();
   await page
     .locator(".n-base-select-option")
@@ -578,11 +589,104 @@ test("远程批量解析、单独设置、后台刷新", async ({ page }) => {
   const entries = page.locator(".batch-entry");
   await expect(entries.first().getByLabel("名称")).toHaveValue("policyA");
   await entries.last().getByText("单独设置").click();
-  await entries.last().getByLabel("更新计划").fill("0 0 * * *");
+  await entries.last().getByLabel("更新计划").click();
+  await chooseOption("每周");
+  await entries.last().getByText("周四").click();
+  await expect(
+    entries.last().getByLabel("更新时间").locator("input"),
+  ).toHaveValue("00:05");
+  const bodies: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/rulesets/remote") && r.method() === "POST")
+      bodies.push(r.postDataJSON().cron);
+  });
   await click("全部创建");
   await expect(page.locator(".resource-editor")).toContainText("Agent 离线");
+  expect(bodies).toEqual(["5 */6 * * *", "5 0 * * 1,4"]);
   await page.locator(".resource-item").filter({ hasText: "policyB" }).click();
-  await expect(page.getByLabel("更新计划")).toHaveValue("0 0 * * *");
+  await expect(page.getByLabel("更新计划")).toContainText("每周");
+  await expect(page.getByText("周四").locator("..")).toHaveClass(/checked/);
+  await page.getByLabel("更新计划").click();
+  await chooseOption("每月");
+  await page.getByLabel("每月日期").click();
+  await chooseOption("最后一天");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await expect(page.getByLabel("每月日期")).toContainText("最后一天");
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(375);
+  const time = page.getByLabel("更新时间").locator("input");
+  await time.fill("08:30");
+  await time.press("Enter");
+  await expect(time).toHaveValue("08:30");
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PUT" && r.url().endsWith("/remote"),
+  );
+  await click("保存规则碎片");
+  const res = await saved;
+  expect(res.ok()).toBe(true);
+  expect(res.request().postDataJSON().cron).toBe("30 8 L * *");
+  await page.getByLabel("更新计划").click();
+  await chooseOption("仅手动");
+  await expect(page.getByLabel("时区")).toHaveCount(0);
+});
+test("远程订阅保留复杂计划，支持选择时区和每天定时", async ({ page }) => {
+  const click = actions(page);
+  const cron = "15 30 8 * * 1-5";
+  const { csrf } = await (await page.request.get("/api/auth/session")).json();
+  const response = await page.request.post("/api/sources/remote", {
+    headers: { "X-CSRF": csrf },
+    data: {
+      name: "工作日订阅",
+      url: "https://example.invalid/week",
+      cron,
+      zone: "UTC",
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  const id = await response.json();
+  await page.reload();
+  await click("订阅源");
+  await page
+    .locator(".resource-item")
+    .filter({ hasText: "工作日订阅" })
+    .click();
+  const frequency = page.getByLabel("更新计划");
+  await expect(frequency).toContainText("保留原计划");
+  await page.getByLabel("名称", { exact: true }).fill("定时订阅");
+  async function save() {
+    const saved = page.waitForResponse(
+      (r) =>
+        r.request().method() === "PUT" &&
+        r.url().endsWith(`/sources/${id}/remote`),
+    );
+    await click("保存订阅源");
+    const res = await saved;
+    expect(res.ok()).toBeTruthy();
+    await expect(
+      page.getByRole("button", { name: "取消", exact: true }),
+    ).toBeDisabled();
+    return res.request().postDataJSON();
+  }
+  expect((await save()).cron).toBe(cron);
+  await frequency.click();
+  await page
+    .locator(".n-base-select-option")
+    .getByText("每天", { exact: true })
+    .click();
+  const zone = page.getByLabel("时区");
+  await zone.click();
+  await page.keyboard.type("Shanghai");
+  await page
+    .locator(".n-base-select-option")
+    .getByText("Asia/Shanghai", { exact: true })
+    .click();
+  expect(await save()).toMatchObject({
+    cron: "0 0 * * *",
+    zone: "Asia/Shanghai",
+  });
+  await expect(frequency).toContainText("每天");
+  await expect(zone).toContainText("Asia/Shanghai");
 });
 test("从列表删除未发布配置", async ({ page }) => {
   const click = actions(page);

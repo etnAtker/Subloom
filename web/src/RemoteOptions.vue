@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
 import { rewrite, mirrorWarning } from "./mirror";
-import { NInput, useMessage } from "naive-ui";
+import { useMessage } from "naive-ui";
 import AppSelect from "./AppSelect.vue";
+import ScheduleFields from "./ScheduleFields.vue";
 import { useStore, type Types } from "./store";
 const s = useStore();
 const props = defineProps<{
@@ -66,14 +67,7 @@ watch(url, () => {
         'ipcidr',
       ]"
     />
-    <label
-      >更新计划<n-input
-        v-model:value="form.cron"
-        placeholder="Cron，留空手动更新"
-    /></label>
-    <label v-if="form.cron"
-      >时区<n-input v-model:value="form.zone" :input-props="{ required: true }"
-    /></label>
+    <ScheduleFields v-model="form" />
   </div>
   <template v-if="mirror">
     <output v-if="!common" class="mirror-preview"
