@@ -1,13 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Subloom.Core;
-using Microsoft.Extensions.Logging;
+using Subloom.Server.Services.Profiles;
 
 namespace Subloom.Server.Services.Resources;
 
 internal record ResourceReference(string Name, bool Draft, bool Published);
 internal record NodeSummary(string Name, string NodeId, Guid SourceId, string Type);
 
-internal sealed class ResourceService(SubloomDbContext db, ILogger<LibraryProfile> log)
+internal sealed class ResourceService(SubloomDbContext db, ProfileBuildService builder)
 {
     internal Task<List<Ruleset>> ListRulesAsync(Guid owner) => db.OwnedRules(owner).ToListAsync();
 
@@ -70,7 +70,7 @@ internal sealed class ResourceService(SubloomDbContext db, ILogger<LibraryProfil
         await db.SaveChangesAsync();
         var affected = await DependencyService.Invalidate(db, id);
         await tx.CommitAsync();
-        await ProfileBuildService.Rebuild(db, affected, "本地修改", log);
+        await builder.RebuildAsync(affected, "本地修改");
     }
 
     internal async Task<Source[]> ListSourcesAsync(Guid owner)
@@ -89,11 +89,11 @@ internal sealed class ResourceService(SubloomDbContext db, ILogger<LibraryProfil
         if (r.Enabled == enabled) return;
         r.Enabled = enabled;
         r.Change++;
-        r.NextFetchAt = Updates.Next(r);
+        r.NextFetchAt = UpdateSchedule.Next(r);
         var affected = await DependencyService.Invalidate(db, id, !enabled);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
-        await ProfileBuildService.Rebuild(db, affected, "启停", log);
+        await builder.RebuildAsync(affected, "启停");
     }
 
     internal async Task DeleteAsync(Guid owner, Guid id)

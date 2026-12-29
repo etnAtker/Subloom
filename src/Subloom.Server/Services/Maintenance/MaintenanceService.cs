@@ -1,38 +1,27 @@
-using System.Security.Claims;
-using System.Text.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-using Subloom.Core;
+using Microsoft.Data.Sqlite;
+using System.Text.Json;
 
-namespace Subloom.Server;
-internal sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenance> logger) : BackgroundService
+namespace Subloom.Server.Services.Maintenance;
+
+internal sealed class MaintenanceService(SubloomDbContext db)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    internal async Task SetPolicyAsync(Retention policy)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromDays(1));
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                await Clean(scope.ServiceProvider.GetRequiredService<SubloomDbContext>());
-            }
-            catch (Exception ex) { logger.LogError("定时清理失败，原因 {Reason}", ex.GetBaseException().GetType().Name); }
-        }
+        if (policy.Id != 1 || new[] { policy.Revisions, policy.Builds, policy.Sources, policy.Rulesets, policy.Days }
+            .Any(x => x < 0)) throw new InvalidInputException("保留值不能为负数");
+        var old = await db.Policies.SingleOrDefaultAsync();
+        if (old == null) db.Policies.Add(policy);
+        else db.Entry(old).CurrentValues.SetValues(policy);
+        await db.SaveChangesAsync();
     }
 
-    public static async Task<Retention> Policy(SubloomDbContext db) => await db.Policies.SingleOrDefaultAsync() ?? new();
+    internal async Task<Retention> PolicyAsync() => await db.Policies.SingleOrDefaultAsync() ?? new();
 
-    public static async Task<int> Clean(SubloomDbContext db)
+    internal async Task<int> CleanAsync()
     {
         static int Limit(int value) => value == 0 ? int.MaxValue : value;
-        var policy = await Policy(db);
+        var policy = await PolicyAsync();
         await using var tx = await db.Database.BeginTransactionAsync();
         var cutoff = policy.Days == 0 || policy.Days >= DateTime.UtcNow.Ticks / TimeSpan.TicksPerDay
             ? DateTime.MinValue : DateTime.UtcNow.AddDays(-policy.Days);
@@ -68,7 +57,7 @@ internal sealed class Maintenance(IServiceScopeFactory scopes, ILogger<Maintenan
         return count;
     }
 
-    public static async Task<string> Backup(SubloomDbContext db)
+    internal async Task<string> BackupAsync()
     {
         var source = (SqliteConnection)db.Database.GetDbConnection();
         await source.OpenAsync();

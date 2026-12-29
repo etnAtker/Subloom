@@ -1,3 +1,4 @@
+using Subloom.Server.Background;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -10,8 +11,8 @@ internal static class TaskEndpoints
 {
     internal static void MapTasks(this RouteGroupBuilder api)
     {
-        api.MapPost("/tasks/running", (Guid[] ids, ClaimsPrincipal user, Updates updates) =>
-            updates.Running(user.GetUserId(), ids));
+        api.MapPost("/tasks/running", (Guid[] ids, ClaimsPrincipal user, UpdateCoordinator coordinator) =>
+            coordinator.Running(user.GetUserId(), ids));
         api.MapGet("/tasks", async (int? offset, int? limit, Guid? id, string? stage, DateTime? since, SubloomDbContext db, ClaimsPrincipal user) =>
         {
             var owner = user.GetUserId();

@@ -5,13 +5,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Subloom.Server.Services.Profiles;
 
-internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile> log)
+internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService builder, ILogger<LibraryProfile> log)
 {
     internal Task<ProfileSummary[]> ListAsync(Guid owner) => db.ListProfilesAsync(owner);
 
     internal async Task<SelectionPreview> PreviewNodesAsync(Guid owner, Profile profile)
     {
-        var (document, sources) = await ProfileBuildService.ResolveSources(db, owner, profile with { RuleBindings = [] });
+        var (document, sources) = await builder.ResolveSources(owner, profile with { RuleBindings = [] });
         var unavailable = sources.Where(s => s.Content == "").Select(s => s.Id).ToArray();
         if (unavailable.Length > 0) document = ProfileBuildService.ExcludeResources(document, unavailable);
         var selection = new NodeSelection(document, sources);
@@ -31,7 +31,7 @@ internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile
     {
         if (await db.Profiles.Where(p => p.OwnerId == owner && p.Id == id && p.PublishedRevisionId != null)
             .ExecuteUpdateAsync(u => u.SetProperty(p => p.Pending, true)) == 0) throw new EntityNotFoundException();
-        await ProfileBuildService.Rebuild(db, [id], "手动", log);
+        await builder.RebuildAsync([id], "手动");
     }
 
     internal async Task<List<object>> HistoryAsync(Guid owner, Guid id)
@@ -86,7 +86,7 @@ internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile
         p.Name = input.Name;
         p.Draft = JsonSerializer.Serialize(input.Document);
         p.Diagnostic = null;
-        try { await ProfileBuildService.Render(db, owner, input.Document); }
+        try { await builder.Render(owner, input.Document); }
         catch (Exception ex) when (InputDiagnostics.InputError(ex)) { p.Diagnostic = InputDiagnostics.Describe(ex, p.Id); }
         await DependencyService.Index(db, p.Id, input.Document, false);
         await db.SaveChangesAsync();
@@ -101,7 +101,7 @@ internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile
         var document = JsonSerializer.Deserialize<Profile>(p.Draft)!;
         var started = DateTime.UtcNow;
         (string Yaml, string Inputs, string? Header) result;
-        try { result = await ProfileBuildService.Render(db, owner, document); }
+        try { result = await builder.Render(owner, document); }
         catch (Exception ex) when (InputDiagnostics.InputError(ex))
         {
             var diagnostic = InputDiagnostics.Describe(ex, id);
@@ -112,7 +112,7 @@ internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile
         }
         var revision = new Revision(Guid.NewGuid(), id, p.Draft, DateTime.UtcNow);
         await using var tx = await db.Database.BeginTransactionAsync();
-        var latest = await ProfileBuildService.SnapshotIds(db, owner, document);
+        var latest = await builder.SnapshotIds(owner, document);
         if (latest != result.Inputs) throw new WriteConflictException();
         if ((await DependencyService.Missing(db, owner, DependencyService.References(document))).Length != 0) throw new AccessDeniedException();
         foreach (var recipient in await db.Grants.Where(g => g.ResourceId == id).Select(g => g.UserId).ToListAsync())
@@ -120,7 +120,7 @@ internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile
                 throw new InvalidInputException("共享接收者缺少依赖授权");
         await DependencyService.Index(db, p.Id, document, true);
         db.Revisions.Add(revision);
-        ProfileBuildService.StoreBuild(db, p, revision, result);
+        builder.StoreBuild(p, revision, result);
         p.Diagnostic = null;
         db.Tasks.Add(new(Guid.NewGuid(), owner, id, "发布", "构建", started, DateTime.UtcNow, null));
         p.Version++;
@@ -131,5 +131,5 @@ internal sealed class ProfileService(SubloomDbContext db, ILogger<LibraryProfile
     }
 
     internal async Task<string> PreviewAsync(Guid owner, Profile document) =>
-        (await ProfileBuildService.Render(db, owner, document)).Yaml;
+        (await builder.Render(owner, document)).Yaml;
 }

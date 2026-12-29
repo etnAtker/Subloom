@@ -1,3 +1,5 @@
+using Subloom.Server.Services.Profiles;
+using Subloom.Server.Background;
 using Microsoft.EntityFrameworkCore;
 using Cronos;
 using Subloom.Contracts;
@@ -6,20 +8,20 @@ namespace Subloom.Server.Services.Resources;
 
 internal record RemoteEditResult(List<Guid> Changed, List<Guid> Unmatched, Dictionary<Guid, Guid> Tasks);
 
-internal sealed class RemoteResourceService(SubloomDbContext db, Updates updates)
+internal sealed class RemoteResourceService(SubloomDbContext db, UpdateCoordinator coordinator)
 {
     internal async Task<Guid> RefreshAsync(Guid owner, Guid id, bool source)
     {
         if (!await db.Resources.AnyAsync(r => r.Id == id && r.OwnerId == owner && r.Source == source &&
             r.Url != null && r.Enabled)) throw new EntityNotFoundException();
-        return updates.Start(id, owner, "手动");
+        return coordinator.Start(id, owner, "手动");
     }
 
     internal async Task<Guid[]> RefreshManyAsync(Guid owner, Guid[] ids)
     {
         var rows = await db.Resources.Where(r => r.OwnerId == owner && r.Enabled && r.Url != null && ids.Contains(r.Id))
             .Select(r => r.Id).ToArrayAsync();
-        return rows.Select(id => updates.Start(id, owner, "批量")).ToArray();
+        return rows.Select(id => coordinator.Start(id, owner, "批量")).ToArray();
     }
 
     internal async Task<(Guid Id, Guid? RefreshTask)> ConfigureAsync(
@@ -57,7 +59,7 @@ internal sealed class RemoteResourceService(SubloomDbContext db, Updates updates
         else await db.Rulesets.Where(x => x.Id == id && x.Name != input.Name).ExecuteUpdateAsync(u => u.SetProperty(x => x.Name, input.Name));
         await db.SaveChangesAsync();
         await tx.CommitAsync();
-        return (r.Id, id != null && change.Refresh ? updates.StartChanged(r) : null);
+        return (r.Id, id != null && change.Refresh ? coordinator.StartChanged(r) : null);
     }
 
     private static (bool Changed, bool Refresh) ApplyOptions(ResourceState r, RemoteInput input, bool enabled)
@@ -79,7 +81,7 @@ internal sealed class RemoteResourceService(SubloomDbContext db, Updates updates
             r.UserAgent = Optional(input.UserAgent);
             r.Headers = Optional(input.Headers);
             r.ETag = null;
-            Updates.Headers(r);
+            FetchHeaders.Create(r);
         }
         r.Enabled = enabled;
         if (schedule || toggle)
@@ -88,7 +90,7 @@ internal sealed class RemoteResourceService(SubloomDbContext db, Updates updates
             r.Zone = input.Zone;
             try
             {
-                var next = Updates.Next(r.Cron, r.Zone);
+                var next = UpdateSchedule.Next(r.Cron, r.Zone);
                 r.NextFetchAt = enabled ? next : null;
             }
             catch (Exception ex) when (ex is CronFormatException or TimeZoneNotFoundException or InvalidTimeZoneException or ArgumentException)
@@ -142,7 +144,7 @@ internal sealed class RemoteResourceService(SubloomDbContext db, Updates updates
         }
         await db.SaveChangesAsync();
         await tx.CommitAsync();
-        var tasks = refresh.ToDictionary(r => r.Id, updates.StartChanged);
+        var tasks = refresh.ToDictionary(r => r.Id, coordinator.StartChanged);
         return new(changed, unmatched, tasks);
     }
 }

@@ -1,3 +1,5 @@
+using Subloom.Server.Services.Profiles;
+using Subloom.Server.Services.Resources;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using Subloom.Core;
@@ -110,7 +112,7 @@ internal sealed class SharingService(SubloomDbContext db)
         var copy = new ResourceState { Id = Guid.NewGuid(), OwnerId = owner, Url = original.Url,
             UserAgent = original.UserAgent, Headers = original.Headers, Format = original.Format,
             Zone = original.Zone, Cron = original.Cron, AgentId = original.AgentId, MirrorId = original.MirrorId };
-        copy.NextFetchAt = Updates.Next(copy);
+        copy.NextFetchAt = UpdateSchedule.Next(copy);
         db.Resources.Add(copy);
         Snapshot? snapshot = null;
         if (original.Url == null)

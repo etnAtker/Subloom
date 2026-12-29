@@ -6,14 +6,14 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Subloom.Server;
+namespace Subloom.Server.Services.Profiles;
 
-internal static class ProfileBuildService
+internal sealed class ProfileBuildService(SubloomDbContext db, ILogger<LibraryProfile> log)
 {
-    internal static async Task<(string Yaml, string Inputs, string? Header)> Render(SubloomDbContext db, Guid owner, Profile p)
+    internal async Task<(string Yaml, string Inputs, string? Header)> Render(Guid owner, Profile p)
     {
-        var inputs = await SnapshotIds(db, owner, p);
-        var (document, sources) = await ResolveSources(db, owner, p);
+        var inputs = await SnapshotIds(owner, p);
+        var (document, sources) = await ResolveSources(owner, p);
         if (sources.Any(s => s.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
         var rules = await db.OwnedRules(owner, document.RuleBindings.Select(b => b.RulesetId).ToArray()).ToArrayAsync();
         if (rules.Any(r => r.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
@@ -22,7 +22,7 @@ internal static class ProfileBuildService
         return (ProfileBuilder.Build(document, sources, rules, DateTimeOffset.UtcNow), inputs, header);
     }
 
-    internal static async Task<(Profile, Source[])> ResolveSources(SubloomDbContext db, Guid owner, Profile p)
+    internal async Task<(Profile, Source[])> ResolveSources(Guid owner, Profile p)
     {
         var ids = DependencyService.References(p);
         if ((await DependencyService.Missing(db, owner, ids)).Length > 0) throw new InvalidDataException("依赖缺失或未获授权");
@@ -43,7 +43,7 @@ internal static class ProfileBuildService
         }).ToArray()
     };
 
-    internal static async Task<string> SnapshotIds(SubloomDbContext db, Guid owner, Profile p)
+    internal async Task<string> SnapshotIds(Guid owner, Profile p)
     {
         var ids = DependencyService.References(p);
         var shared = db.Shared(owner);
@@ -54,7 +54,7 @@ internal static class ProfileBuildService
         return JsonSerializer.Serialize(inputs.Order());
     }
 
-    internal static async Task Rebuild(SubloomDbContext db, IEnumerable<Guid> ids, string trigger, ILogger<LibraryProfile> log)
+    internal async Task RebuildAsync(IEnumerable<Guid> ids, string trigger)
     {
         foreach (var id in ids.Distinct())
         {
@@ -66,8 +66,8 @@ internal static class ProfileBuildService
             var started = DateTime.UtcNow;
             try
             {
-                var result = await Render(db, p.OwnerId, document);
-                StoreBuild(db, p, revision, result);
+                var result = await Render(p.OwnerId, document);
+                StoreBuild(p, revision, result);
             }
             catch (Exception ex) when (InputDiagnostics.InputError(ex))
             {
@@ -87,7 +87,7 @@ internal static class ProfileBuildService
         }
     }
 
-    internal static void StoreBuild(SubloomDbContext db, LibraryProfile p, Revision revision, (string Yaml, string Inputs, string? Header) result)
+    internal void StoreBuild(LibraryProfile p, Revision revision, (string Yaml, string Inputs, string? Header) result)
     {
         var bytes = Encoding.UTF8.GetBytes(result.Yaml);
         using var buffer = new MemoryStream();

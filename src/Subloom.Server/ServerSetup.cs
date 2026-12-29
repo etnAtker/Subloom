@@ -1,3 +1,5 @@
+using Subloom.Server.Background;
+using Subloom.Server.Services.Maintenance;
 using Subloom.Server.Services.Distribution;
 using Subloom.Server.Services.Accounts;
 using Subloom.Server.Services.Sharing;
@@ -31,6 +33,9 @@ public static class ServerSetup
             ForeignKeys = true
         };
         var services = builder.Services;
+        services.AddScoped<ProfileBuildService>();
+        services.AddScoped<ResourceUpdateService>();
+        services.AddScoped<MaintenanceService>();
         services.AddScoped<DistributionService>();
         services.AddScoped<AccountService>();
         services.AddScoped<MirrorService>();
@@ -65,9 +70,9 @@ public static class ServerSetup
         services.AddSingleton<PublicHttp>();
         services.AddSingleton<Connections>();
         services.AddSingleton<IOutlet, Outlet>();
-        services.AddHostedService<Maintenance>();
-        services.AddSingleton<Updates>();
-        services.AddHostedService(s => s.GetRequiredService<Updates>());
+        services.AddHostedService<MaintenanceWorker>();
+        services.AddSingleton<UpdateCoordinator>();
+        services.AddHostedService<UpdateScheduler>();
         services.AddSignalR(o => o.MaximumReceiveMessageSize = limits.MaxBytes + 65536L)
             .AddMessagePackProtocol();
         services.AddOpenApi();

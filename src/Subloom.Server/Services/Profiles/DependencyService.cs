@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Subloom.Core;
 
-namespace Subloom.Server;
+namespace Subloom.Server.Services.Profiles;
 
 internal static class DependencyService
 {
