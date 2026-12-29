@@ -1,3 +1,8 @@
+using Subloom.Server.Services.Distribution;
+using Subloom.Server.Services.Accounts;
+using Subloom.Server.Services.Sharing;
+using Subloom.Server.Services.Profiles;
+using Subloom.Server.Services.Resources;
 using Subloom.Server.Api;
 using Subloom.Contracts;
 using System.Security.Claims;
@@ -26,6 +31,13 @@ public static class ServerSetup
             ForeignKeys = true
         };
         var services = builder.Services;
+        services.AddScoped<DistributionService>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<MirrorService>();
+        services.AddScoped<SharingService>();
+        services.AddScoped<ProfileService>();
+        services.AddScoped<ResourceService>();
+        services.AddScoped<RemoteResourceService>();
         services.AddDataProtection().SetApplicationName("Subloom")
             .PersistKeysToFileSystem(data.CreateSubdirectory("keys"));
         services.AddDbContext<SubloomDbContext>(o => o.UseSqlite(connection.ToString()));
@@ -128,6 +140,7 @@ public static class ServerSetup
         });
         app.MapHub<AgentHub>("/hub/agent");
         app.MapAccounts();
+        app.MapUsers();
         app.MapServerApi();
     }
 }

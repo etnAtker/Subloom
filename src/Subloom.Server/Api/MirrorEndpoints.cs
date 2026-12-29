@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using System.Security.Claims;
+using Subloom.Server.Services.Resources;
 using Microsoft.EntityFrameworkCore;
 
 namespace Subloom.Server.Api;
@@ -20,48 +21,13 @@ internal static class MirrorEndpoints
             }).ToArrayAsync();
         });
         var admin = api.MapGroup("/mirrors").RequireAuthorization("admin");
-        admin.MapPost("", (MirrorInput input, SubloomDbContext db) => SaveMirror(db, null, input));
-        admin.MapPut("/{id:guid}", (Guid id, MirrorInput input, SubloomDbContext db) => SaveMirror(db, id, input));
-        admin.MapDelete("/{id:guid}", async (Guid id, SubloomDbContext db) =>
+        admin.MapPost("", async (MirrorInput input, MirrorService service) => Results.Ok(await service.SaveAsync(null, input)));
+        admin.MapPut("/{id:guid}", async (Guid id, MirrorInput input, MirrorService service) =>
+            Results.Ok(await service.SaveAsync(id, input)));
+        admin.MapDelete("/{id:guid}", async (Guid id, MirrorService service) =>
         {
-            await using var tx = await db.Database.BeginTransactionAsync();
-            await db.Resources.Where(r => r.MirrorId == id).ExecuteUpdateAsync(u => u
-                .SetProperty(r => r.MirrorId, (Guid?)null)
-                .SetProperty(r => r.ETag, (string?)null)
-                .SetProperty(r => r.Change, r => r.Change + 1));
-            if (await db.Mirrors.Where(m => m.Id == id).ExecuteDeleteAsync() == 0) return Results.NotFound();
-            await tx.CommitAsync();
+            await service.DeleteAsync(id);
             return Results.NoContent();
         });
-    }
-
-    private static async Task<IResult> SaveMirror(SubloomDbContext db, Guid? id, MirrorInput input)
-    {
-        if (string.IsNullOrWhiteSpace(input.Name)) return Results.BadRequest("请填写镜像名称");
-        var mirror = new Mirror(id ?? Guid.NewGuid(), input.Name.Trim(), input.Original, input.Replacement);
-        if ((!mirror.Universal && !Mirror.Usable(input.Original)) || !Mirror.Usable(input.Replacement))
-            return Results.BadRequest("请填写不含认证信息的 HTTPS 前缀");
-        await using var tx = await db.Database.BeginTransactionAsync();
-        if (id == null) db.Mirrors.Add(mirror);
-        else
-        {
-            var old = await db.Mirrors.FindAsync(id);
-            if (old == null) return Results.NotFound();
-            if (old.Original != mirror.Original || old.Replacement != mirror.Replacement)
-            {
-                var resources = await db.Resources.Where(r => r.MirrorId == id).ToArrayAsync();
-                foreach (var r in resources)
-                {
-                    if (!mirror.Matches(r.Url!)) r.MirrorId = null;
-                    else mirror.Rewrite(r.Url!);
-                    r.ETag = null;
-                    r.Change++;
-                }
-            }
-            db.Entry(old).CurrentValues.SetValues(mirror);
-        }
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
-        return Results.Ok(mirror.Id);
     }
 }
