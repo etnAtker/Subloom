@@ -138,7 +138,7 @@ async function create() {
         >
           <div class="entry-fields">
             <label
-              >名称<n-input v-model:value.trim="item.name" maxlength="64"
+              >名称<n-input v-model:value.trim="item.name"
             /></label>
             <label v-if="remote" class="address"
               >地址<n-input

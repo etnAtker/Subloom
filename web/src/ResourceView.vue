@@ -455,7 +455,6 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
                 >名称<n-input
                   ref="nameInput"
                   v-model:value.trim="form.name"
-                  maxlength="64"
                   :input-props="{ required: true }"
               /></label>
               <label v-if="source"

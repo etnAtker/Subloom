@@ -297,7 +297,6 @@ async function save(publish: boolean) {
             v-model="draft.name"
             class="profile-name"
             aria-label="配置名称"
-            maxlength="80"
             placeholder="配置名称"
           />
           <span class="save-state" :class="{ changed: dirty }">{{
