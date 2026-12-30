@@ -36,7 +36,7 @@ internal sealed class MaintenanceService(SubloomDbContext db)
                                 orderby b.Created descending select new { b.Id, b.RevisionId, b.Inputs }).ToListAsync();
             var remove = builds.Skip(Limit(policy.Builds)).Where(b => b.Id != p.CurrentBuildId).Select(b => b.Id).ToArray();
             count += await db.Builds.Where(b => remove.Contains(b.Id)).ExecuteDeleteAsync();
-            var keep = builds.Where(b => !remove.Contains(b.Id)).ToArray();
+            var keep = builds.Where((b, index) => index < Limit(policy.Builds) || b.Id == p.CurrentBuildId).ToArray();
             foreach (var b in keep) snapshots.UnionWith(JsonSerializer.Deserialize<Guid[]>(b.Inputs)!);
             var revisions = keep.Select(b => b.RevisionId).ToHashSet();
             var old = (await history.OrderByDescending(r => r.Created).Skip(Limit(policy.Revisions)).Select(r => r.Id)
