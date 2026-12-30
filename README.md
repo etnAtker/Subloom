@@ -17,7 +17,7 @@ services:
     restart: unless-stopped
 ```
 
-`latest` 跟随最近一次发布，包含预发布版。`stable` 只跟随正式版。如果[镜像仓库](https://github.com/etnAtker/Subloom/pkgs/container/subloom)中没有所选标签，请将 `image` 设为已发布的具体版本，例如 `ghcr.io/etnatker/subloom:v0.1.0-rc.5`。
+`latest` 跟随最近一次发布，包含预发布版。`stable` 只跟随正式版。如果[镜像仓库](https://github.com/etnAtker/Subloom/pkgs/container/subloom)中没有所选标签，请将 `image` 设为已发布的具体版本，例如 `ghcr.io/etnatker/subloom:v0.1.0`。
 
 端口 `8080` 对宿主机所有网络接口开放。请先限制访问范围，确保只有你能初始化管理员。公网访问请通过 [HTTPS 反向代理](docs/operations.md#对外提供-https-访问)。
 

@@ -6,9 +6,9 @@
 | --- | --- |
 | `latest` | Compose 默认值，跟随最近一次发布，包含预发布版 |
 | `stable` | 跟随最近一次正式发布，适合只使用正式版的实例 |
-| `v0.1.0-rc.5` 等版本号 | 固定到对应版本 |
+| `v0.1.0` 等版本号 | 固定到对应版本 |
 
-部署前核对[可用标签](https://github.com/etnAtker/Subloom/pkgs/container/subloom/versions)。如果所选标签尚不可用，将 `image` 设为已发布的具体版本，例如 `ghcr.io/etnatker/subloom:v0.1.0-rc.5`。
+部署前核对[可用标签](https://github.com/etnAtker/Subloom/pkgs/container/subloom/versions)。如果所选标签尚不可用，将 `image` 设为已发布的具体版本，例如 `ghcr.io/etnatker/subloom:v0.1.0`。
 
 ## 用 Docker Compose 启动 Server
 

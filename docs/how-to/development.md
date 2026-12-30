@@ -127,4 +127,4 @@ git push --atomic origin main v1.2.3
 
 在 GitHub 的 Actions 中打开对应标签的运行记录。`verify` 和 `verify-arm64` 都成功后，`publish` 先推送双架构镜像，再创建 Release 并上传四份 ZIP。发布使用仓库自动提供的 `GITHUB_TOKEN`，需要 `packages: write` 和 `contents: write`。已有同名 GHCR 包时，确认该仓库有写入权限。
 
-检查 GitHub Releases 的附件和 Packages 的镜像标签。可用 `docker buildx imagetools inspect ghcr.io/etnatker/subloom:v0.1.0-rc.5` 核对 `linux/amd64` 和 `linux/arm64`。使用方法见[部署指南](../operations.md)。
+检查 GitHub Releases 的附件和 Packages 的镜像标签。可用 `docker buildx imagetools inspect ghcr.io/etnatker/subloom:v0.1.0` 核对 `linux/amd64` 和 `linux/arm64`。使用方法见[部署指南](../operations.md)。

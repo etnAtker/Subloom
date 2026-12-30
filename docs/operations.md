@@ -62,7 +62,7 @@ docker compose -p subloom-server -f deploy/server.compose.yaml logs --tail 50 se
 
 ## 核对运行版本
 
-登录后在[侧栏底部](interface.md#切换页面和对象)查看 Server 版本。管理员可在“系统 → 订阅拉取出口”查看 Agent 最近上报的版本。例如使用 `v0.1.0-rc.5` 的镜像或 ZIP 时，两处应显示 `0.1.0-rc.5`。启动日志还会记录构建时可用的提交哈希。
+登录后在[侧栏底部](interface.md#切换页面和对象)查看 Server 版本。管理员可在“系统 → 订阅拉取出口”查看 Agent 最近上报的版本。例如使用 `v0.1.0` 的镜像或 ZIP 时，两处应显示 `0.1.0`。启动日志还会记录构建时可用的提交哈希。
 
 离线出口保留上次注册的版本。升级 Agent 后，等待它重新连接再核对。旧版 Agent 可能仍显示 `1.0.0.0`，无法据此判断发布标签。连接兼容性由独立的[通信协议版本](../src/Subloom.Contracts/Registration.cs)决定。
 
@@ -104,6 +104,10 @@ $backupPath = Read-Host '外部备份目录的绝对路径'
 docker compose -p subloom-server -f deploy/server.compose.yaml cp server:/data/backups (Join-Path $backupPath 'backups')
 docker compose -p subloom-server -f deploy/server.compose.yaml cp server:/data/keys (Join-Path $backupPath 'keys')
 ```
+
+### 从 rc.5 升级到 0.1.0
+
+从 `v0.1.0-rc.5` 升级到 `v0.1.0` 无需新增数据库迁移。按上文备份数据库和密钥，更新 Server 和 Agent 后[核对运行版本](#核对运行版本)。刷新已打开的管理页面，加载新版前端。
 
 ### 从 rc.4 升级到 rc.5
 
