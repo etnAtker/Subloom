@@ -14,6 +14,7 @@ export function useNodePreview(
   group: ComputedRef<Types["Group"] | undefined>,
 ) {
   const s = useStore();
+  let version = "";
   const preview = shallowRef<Types["SelectionPreview"]>();
   const loading = ref(false),
     failure = ref(""),
@@ -25,32 +26,43 @@ export function useNodePreview(
     () => [profile.value.sourceIds, profile.value.collections],
     (_, __, cleanup) => {
       loading.value = true;
-      let cancelled = false;
+      const controller = new AbortController();
       async function refreshPreview() {
         try {
-          const snapshot = await s.api("profiles/nodes", {
-            ...profile.value,
-            groups: [],
-            ruleBindings: [],
-            baseYaml: "",
-            overrideYaml: "",
-          });
-          if (!cancelled) {
+          let nextVersion = "";
+          const snapshot: Types["SelectionPreview"] = await s.api(
+            "profiles/nodes" + (version ? "?nodesVersion=" + version : ""),
+            {
+              ...profile.value,
+              groups: [],
+              ruleBindings: [],
+              baseYaml: "",
+              overrideYaml: "",
+            },
+            "POST",
+            (headers) => (nextVersion = headers.get("X-Nodes-Version") ?? ""),
+            controller.signal,
+          );
+          if (!controller.signal.aborted) {
+            if (version && nextVersion === version && preview.value)
+              snapshot.nodes = preview.value.nodes;
+            version = nextVersion;
             preview.value = snapshot;
             failure.value = "";
           }
         } catch (e) {
-          if (!cancelled) {
+          if (!controller.signal.aborted) {
             failure.value = (e as Error).message;
+            version = "";
             preview.value = undefined;
           }
         } finally {
-          if (!cancelled) loading.value = false;
+          if (!controller.signal.aborted) loading.value = false;
         }
       }
       const timer = setTimeout(() => void refreshPreview(), 200);
       cleanup(() => {
-        cancelled = true;
+        controller.abort();
         clearTimeout(timer);
       });
     },

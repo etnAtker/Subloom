@@ -60,6 +60,31 @@ watch(
   { flush: "sync" },
 );
 onMounted(() => s.run(s.refresh, "", "session"));
+const ready = ref(false);
+let navigation = 0;
+async function loadPage() {
+  const seq = ++navigation;
+  ready.value = false;
+  if (!s.session?.user) return;
+  const page = tab.value;
+  await s.run(
+    async () => {
+      if (page === "配置")
+        await Promise.all([s.loadProfiles(), s.loadShared()]);
+      else if (page === "订阅源" || page === "规则碎片")
+        await Promise.all([
+          s.loadResources(page === "订阅源"),
+          s.loadAgents(),
+          s.loadMirrors(),
+        ]);
+      else if (page === "用户") await s.loadUsers();
+      if (seq === navigation) ready.value = true;
+    },
+    "",
+    "page-" + seq,
+  );
+}
+watch([tab, () => s.session?.user?.id], loadPage);
 function clear() {
   s.error = s.message = "";
   dirty.value = false;
@@ -149,6 +174,11 @@ async function logout() {
         </n-button></template
       >
       <LoginForm v-else-if="!s.session.user" />
+      <template v-else-if="!ready">
+        <n-button v-if="!s.busy('page-' + navigation)" @click="loadPage"
+          >重试</n-button
+        >
+      </template>
       <template v-else>
         <div v-if="!['概览', '任务', '系统'].includes(tab)" class="row spread">
           <h1>{{ tab }}</h1>

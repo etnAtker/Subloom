@@ -313,6 +313,208 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/catalog/objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstring"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnonymousTypeOfintAndintAndintAndAnonymousTypeOfGuidAndstringAndstringAndAnonymousTypeOfGuidAndstringAndstring"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndboolean"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstring"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/catalog/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    source: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResourceCatalog"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query: {
+                    source: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": string[];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ResourceCatalog"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents": {
         parameters: {
             query?: never;
@@ -671,6 +873,79 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resources/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/resources/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    id?: string;
+                    source: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndbooleanAndGuidAndGuidAndstringAndstringAndstringAndstringAndstring"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1457,6 +1732,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profiles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Draft"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profiles": {
         parameters: {
             query?: never;
@@ -1524,7 +1855,9 @@ export interface paths {
         put?: never;
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    nodesVersion?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1670,7 +2003,10 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    offset?: number | string;
+                    limit?: number | string;
+                };
                 header?: never;
                 path: {
                     id: string;
@@ -1729,41 +2065,6 @@ export interface paths {
             };
         };
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/profiles/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2232,6 +2533,35 @@ export interface components {
             /** Format: int32 */
             latency: null | number | string;
         };
+        AnonymousTypeOfGuidAndstringAndbooleanAndGuidAndGuidAndstringAndstringAndstringAndstringAndstring: {
+            /** Format: uuid */
+            id: string;
+            url: null | string;
+            enabled: boolean;
+            /** Format: uuid */
+            agentId: null | string;
+            /** Format: uuid */
+            mirrorId: null | string;
+            format: null | string;
+            cron: null | string;
+            zone: null | string;
+            userAgent: null | string;
+            headers: null | string;
+        };
+        AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndboolean: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            /** Format: int32 */
+            version: number | string;
+            /** Format: uuid */
+            currentBuildId: null | string;
+            error: null | string;
+            diagnostic: components["schemas"]["Diagnostic"];
+            pending: boolean;
+            blocked: boolean;
+            unpublishedChanges: boolean;
+        };
         AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndbooleanAndProfile: {
             /** Format: uuid */
             id: string;
@@ -2247,6 +2577,12 @@ export interface components {
             unpublishedChanges: boolean;
             document: components["schemas"]["Profile"];
         };
+        AnonymousTypeOfGuidAndstringAndstring: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            error: null | string;
+        };
         AnonymousTypeOfGuidAndstringAndstringAndstringAndint: {
             /** Format: uuid */
             id: string;
@@ -2255,6 +2591,16 @@ export interface components {
             replacement: null | string;
             /** Format: int32 */
             count: null | number | string;
+        };
+        AnonymousTypeOfintAndintAndintAndAnonymousTypeOfGuidAndstringAndstringAndAnonymousTypeOfGuidAndstringAndstring: {
+            /** Format: int32 */
+            sources: number | string;
+            /** Format: int32 */
+            rules: number | string;
+            /** Format: int32 */
+            profiles: number | string;
+            errors: null | components["schemas"]["AnonymousTypeOfGuidAndstringAndstring"][];
+            trouble: null | components["schemas"]["AnonymousTypeOfGuidAndstringAndstring"][];
         };
         Binding: {
             /** Format: uuid */
@@ -2409,6 +2755,11 @@ export interface components {
             userAgent?: null | string;
             enabled?: null | boolean;
         };
+        ResourceCatalog: {
+            sources: components["schemas"]["SourceItem"][];
+            rules: components["schemas"]["RuleItem"][];
+            states: components["schemas"]["StateItem"][];
+        };
         ResourceInput: {
             name: string;
             content: string;
@@ -2480,6 +2831,15 @@ export interface components {
              */
             days: number | string;
         };
+        RuleItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            count: number | string;
+            hasMatch: boolean;
+            hasContent: boolean;
+        };
         Ruleset: {
             /** Format: uuid */
             id: string;
@@ -2511,6 +2871,33 @@ export interface components {
             /** @default false */
             remote: boolean;
             userInfo?: null | string;
+        };
+        SourceItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            prefix: string;
+            hasContent: boolean;
+        };
+        StateItem: {
+            /** Format: uuid */
+            id: string;
+            source: boolean;
+            enabled: boolean;
+            owned: boolean;
+            remote: boolean;
+            detected: null | string;
+            settings: null | components["schemas"]["StatusItem"];
+        };
+        StatusItem: {
+            error: null | string;
+            notice: null | string;
+            /** Format: uuid */
+            mirrorId: null | string;
+            /** Format: date-time */
+            lastSuccessAt: null | string;
+            /** Format: date-time */
+            nextFetchAt: null | string;
         };
         TaskLog: {
             /** Format: uuid */

@@ -93,6 +93,9 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
   await click("保存并发布");
   await expect(page.getByRole("status")).toHaveText("发布成功");
   await click("分发与历史");
+  await click("发布历史");
+  await expect(page.getByText("当前发布", { exact: true })).toBeVisible();
+  await click("发布历史");
   const unsavedName = "编辑中".repeat(30);
   await page.getByLabel("配置名称").fill(unsavedName);
   const rebuilt = page.waitForResponse((r) => r.url().endsWith("/rebuild"));
@@ -1058,4 +1061,26 @@ test("规则置底保留末尾 MATCH", async ({ page }) => {
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(375);
+});
+
+test("任务刷新只取名称和日志，筛选只取日志", async ({ page }) => {
+  const click = actions(page);
+  const paths: string[] = [];
+  page.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith("/api/")) paths.push(path);
+  });
+  await click("任务");
+  await expect
+    .poll(() => paths.slice().sort())
+    .toEqual(["/api/catalog/objects", "/api/tasks"]);
+  await expect(page.locator(".record-list .n-spin")).toHaveCount(0);
+  paths.length = 0;
+  await click("刷新状态");
+  await expect
+    .poll(() => paths.slice().sort())
+    .toEqual(["/api/catalog/objects", "/api/tasks"]);
+  paths.length = 0;
+  await click("筛选");
+  await expect.poll(() => paths).toEqual(["/api/tasks"]);
 });

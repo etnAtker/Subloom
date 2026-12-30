@@ -22,6 +22,7 @@ const s = useStore();
 type Person = { name: string; id: string };
 const people = ref<Person[]>([]),
   grants = ref<Person[]>([]);
+const dependencies = ref<Person[]>([]);
 const recipient = ref(""),
   missing = ref<string[]>([]),
   own = ref<string[]>([]),
@@ -45,7 +46,11 @@ async function preflight() {
     missing.value = [];
     return;
   }
-  const result = await s.api(path.value + "/" + recipient.value);
+  const user = recipient.value;
+  const result = await s.api(path.value + "/" + user);
+  if (result.missing.length)
+    dependencies.value = await s.api("catalog/objects");
+  if (user !== recipient.value) return;
   missing.value = result.missing;
   own.value = result.own;
 }
@@ -97,9 +102,7 @@ async function revoke(person: Person) {
         :disabled="!own.includes(dependencyId)"
         :value="dependencyId"
         >{{ own.includes(dependencyId) ? "同时授权" : "需由原所有者授权" }} ·
-        {{
-          [...s.sources, ...s.rules].find((x) => x.id === dependencyId)?.name
-        }}</n-checkbox
+        {{ dependencies.find((x) => x.id === dependencyId)?.name }}</n-checkbox
       ></n-checkbox-group
     >
     <n-button

@@ -25,6 +25,24 @@
 
 账户名去掉首尾空白后长度为 1 至 64，按不区分大小写的规范名唯一。新密码非全空白，长度为 8 至 256。详见[账户与共享](../how-to/sharing.md)。
 
+## 管理页摘要与详情
+
+管理端按页面请求摘要，原有完整列表仍可使用。摘要沿用当前账户的资源可见范围。任务日志的管理员权限不会扩大对象名称的可见范围。
+
+| 请求 | 返回 |
+| --- | --- |
+| `GET /api/catalog/objects` | 可见来源、规则和自有配置的 `id,name`，用于任务筛选和共享依赖名称 |
+| `GET /api/catalog/overview` | 来源、规则和配置数量 `sources,rules,profiles`，自有配置错误 `errors` 和异常或已过更新时间的自有资源 `trouble` |
+| `GET /api/catalog/profiles` | 自有配置列表及发布状态，省略 `document` |
+| `GET /api/catalog/shared` | 依赖权限齐全的共享发布版，仅含 `id,name` |
+| `GET /api/catalog/resources?source=true` | `source` 必填，订阅源传 `true`，规则传 `false`。返回 `sources,rules,states`，未请求的类型为空数组。摘要含快照是否存在的标记 `hasContent`，规则另含有效行数 `count` 和兜底标记 `hasMatch`。仅所有者可见 `states[].settings` 中的状态、镜像和时间 |
+| `POST /api/catalog/resources?source=true` | 请求体为资源 ID 数组，仅返回其中可见且类型匹配的摘要，结构同上 |
+| `GET /api/resources/{id}/content` | 单个可见资源的纯文本正文。共享来源遵循与来源列表相同的节点提取规则 |
+| `GET /api/resources/settings?source=true` | 自有远程资源的编辑设置数组。`source` 必填，含义同上。可选 `id` 指定单条资源，仅指定时返回自定义请求头 |
+| `GET /api/profiles/{id}` | 自有配置的 `id,name,version,document`，无权限或不存在返回 404 |
+
+支持压缩的客户端可以通过 `Accept-Encoding` 协商 Brotli 或 gzip。应用对摘要、任务、节点预览和前端静态资源启用压缩，完整正文、远程设置和会话接口不在此范围内。
+
 ## 订阅源和规则碎片
 
 本地输入为 `{name,content,prefix}`。远程输入见[资源参数](resources.md)，`prefix` 仅订阅源使用。创建远程资源的接口只保存设置，首次刷新由管理页面另行发起。写入、刷新、启停和删除要求所有权。
@@ -78,11 +96,11 @@
 | --- | --- |
 | `GET /api/profiles` | 自有配置，包括 `id,name,version,document,currentBuildId,diagnostic,error,pending,blocked,unpublishedChanges` |
 | `POST /api/profiles` | `{id,name,version,document}` 保存完整草稿。已有失效引用可保留，新增引用须有使用权限。新建省略 `id`，`version` 填 `0`。返回配置 ID |
-| `POST /api/profiles/nodes` | 传 Profile，不校验规则绑定。返回节点及 `matches`、`errors` 两个按集合 ID 索引的对象。`unavailableSources` 列出缺少快照、未计入预览的已启用来源 ID。节点 `bound` 表示存在 `interface-name` |
+| `POST /api/profiles/nodes` | 传 Profile，不校验规则绑定。返回节点及 `matches`、`errors` 两个按集合 ID 索引的对象。`unavailableSources` 列出缺少快照、未计入预览的已启用来源 ID。节点 `bound` 表示存在 `interface-name`。可将上次响应头 `X-Nodes-Version` 作为查询参数 `nodesVersion` 传入。若响应版本相同，`nodes` 为空数组，复用上次节点，其余字段使用新响应 |
 | `POST /api/profiles/preview` | 传 Profile，返回 YAML 文本，不写入版本 |
 | `POST /api/profiles/{id}/publish?version=1` | 用当前版本号发布已保存草稿，返回成品 ID |
 | `POST /api/profiles/{id}/rebuild` | 对当前发布版发起重建，返回空。构建结果查看任务和配置状态 |
-| `GET /api/profiles/{id}/history` | 依赖仍可访问的发布记录，含 `id,created,current,builds`。成品的 `inputs` 是快照 ID 数组序列化后的字符串 |
+| `GET /api/profiles/{id}/history` | 依赖仍可访问的发布记录，按发布时间倒序。可选 `offset` 和 `limit` 对权限过滤后的版本分页，默认从第一条起返回全部。含 `id,created,current,builds`。成品的 `inputs` 是快照 ID 数组序列化后的字符串 |
 | `POST /api/profiles/{id}/restore/{revision}?version=1` | 以当前版本号恢复指定版本到草稿，沿用当前名称，返回配置 ID |
 | `POST /api/profiles/{id}/copy` | 浅复制自己或获授权的当前发布版，返回私有配置 ID |
 | `GET /api/profiles/shared` | 接收者有权访问全部依赖的共享发布版，含 `id,name,document` |

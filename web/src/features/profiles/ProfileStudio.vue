@@ -38,20 +38,24 @@ import {
   Send,
 } from "lucide-vue-next";
 import { useStore } from "../../stores/store";
-import type { Draft } from "../../api/models";
+import HistoryList from "../../components/HistoryList.vue";
+import type { Draft, ProfileItem } from "../../api/models";
 import { defineAsyncComponent } from "vue";
 const YamlEditor = defineAsyncComponent(
   () => import("../../components/YamlEditor.vue"),
 );
 const confirmAction = useConfirm();
 const s = useStore();
-type Revision<T> = {
+type Revision = {
   id: string;
   current: boolean;
   created: string;
-  builds: { id: string; created: string; inputs: T }[];
+  builds: { id: string; created: string; inputs: string }[];
 };
-const history = ref<Revision<string[]>[]>([]);
+const historyVersion = ref(0);
+function inputs(b: Revision["builds"][number]): string[] {
+  return JSON.parse(b.inputs);
+}
 const section = ref("基础设置");
 const sections = [
   ["基础设置", Settings2],
@@ -93,12 +97,12 @@ async function operation(action: string) {
       {},
     );
   }
-  await s.refresh();
+  await s.loadProfiles();
   if (action === "rebuild") {
-    if (draft.value?.id === id) await loadHistory();
+    if (draft.value?.id === id) historyVersion.value++;
   } else if (action !== "copy") {
     dirty.value = false;
-    await open(s.profiles.find((x) => x.id === id));
+    await edit(id);
   }
 }
 const dirty = defineModel<boolean>("dirty", { required: true });
@@ -107,8 +111,8 @@ const draft = ref<Draft>();
 const saved = computed(() => s.profiles.find((x) => x.id === draft.value?.id));
 const p = computed(() => draft.value!.document);
 const preview = ref("");
-const distributing = ref<Draft>();
-function distribute(item: Draft) {
+const distributing = ref<ProfileItem>();
+function distribute(item: ProfileItem) {
   s.error = "";
   distributing.value = item;
 }
@@ -156,7 +160,7 @@ watch(
 async function open(item?: Draft) {
   if (dirty.value && !(await confirmAction("放弃未保存的修改？"))) return;
   if (!draft.value || !item) section.value = "基础设置";
-  history.value = [];
+  historyVersion.value++;
   if (item && !item.document.infoOptions)
     item.document.infoOptions = { generateUserInfoHeader: true, group: null };
   if (item)
@@ -168,41 +172,40 @@ async function open(item?: Draft) {
   draft.value = item ? JSON.parse(baseline) : undefined;
   dirty.value = false;
   s.message = s.error = "";
-  if (item?.id) void s.run(loadHistory);
 }
-async function loadHistory() {
-  const id = draft.value?.id;
-  const revisions: Revision<string>[] = await s.api(
-    "profiles/" + id + "/history",
-  );
-  if (draft.value?.id !== id) return;
-  history.value = revisions.map((r) => ({
-    ...r,
-    builds: r.builds.map((b) => ({ ...b, inputs: JSON.parse(b.inputs) })),
-  }));
+let editing = 0;
+async function edit(id?: string) {
+  const seq = ++editing;
+  const [item] = await Promise.all([
+    id ? s.api("profiles/" + id) : undefined,
+    s.loadResources(true),
+    s.loadResources(false),
+  ]);
+  if (seq === editing) await open(item ?? empty());
 }
 async function save(publish: boolean) {
   const current = draft.value!;
   if (!current.name.trim()) throw Error("请填写配置名称");
-  const id = await s.api("profiles", current);
-  current.id = id;
-  current.version = Number(current.version) + 1;
-  await s.refresh();
-  if (publish) {
-    try {
-      await s.api("profiles/" + id + "/publish?version=" + current.version, {});
-    } finally {
-      await s.refresh();
-      baseline = JSON.stringify(s.profiles.find((x) => x.id === id));
-      draft.value = JSON.parse(baseline);
-      await loadHistory();
+  const submitted: Draft = JSON.parse(JSON.stringify(current));
+  const id = await s.api("profiles", submitted);
+  function markSaved() {
+    submitted.id = current.id = id;
+    submitted.version = current.version = Number(submitted.version) + 1;
+    if (draft.value === current) {
+      baseline = JSON.stringify(submitted);
+      dirty.value = JSON.stringify(current) !== baseline;
     }
-    return;
   }
-  baseline = JSON.stringify(s.profiles.find((x) => x.id === id));
-  draft.value = JSON.parse(baseline);
-  dirty.value = false;
-  await loadHistory();
+  markSaved();
+  try {
+    if (publish) {
+      await s.api("profiles/" + id + "/publish?version=" + current.version, {});
+      markSaved();
+    }
+  } finally {
+    await s.loadProfiles();
+    historyVersion.value++;
+  }
 }
 </script>
 <template>
@@ -214,8 +217,8 @@ async function save(publish: boolean) {
   />
   <ProfileList
     v-if="!draft"
-    @create="open(empty())"
-    @open="open"
+    @create="s.run(() => edit())"
+    @open="s.run(() => edit($event.id!))"
     @distribute="distribute"
   />
   <template v-else>
@@ -295,11 +298,11 @@ async function save(publish: boolean) {
       </n-drawer>
       <n-alert
         v-if="
-          draft.diagnostic && !dirty && draft.diagnostic.message !== s.error
+          saved?.diagnostic && !dirty && saved.diagnostic.message !== s.error
         "
         type="error"
       >
-        草稿 · {{ draft.diagnostic.message }}
+        草稿 · {{ saved.diagnostic.message }}
       </n-alert>
       <template v-if="section === '基础设置'">
         <section class="card">
@@ -351,7 +354,7 @@ async function save(publish: boolean) {
         </p>
         <section v-if="draft.id" class="card">
           <div class="row">
-            <template v-if="draft.currentBuildId"
+            <template v-if="saved?.currentBuildId"
               ><n-button
                 :loading="s.busy('profile-rebuild')"
                 @click="
@@ -365,7 +368,7 @@ async function save(publish: boolean) {
               </n-button></template
             >
             <n-button
-              v-if="draft.currentBuildId"
+              v-if="saved?.currentBuildId"
               type="primary"
               @click="distribute(draft)"
               >分发</n-button
@@ -377,35 +380,43 @@ async function save(publish: boolean) {
             >{{ saved.error }}</n-alert
           >
 
-          <n-collapse v-if="history.length"
+          <n-collapse v-if="saved?.currentBuildId" display-directive="if"
             ><DisclosureItem title="发布历史">
-              <article v-for="r in history" :key="r.id" class="revision">
-                <div class="record-heading">
-                  <b>{{ dateText(r.created) }}</b>
-                  <n-tag
-                    v-if="r.current"
-                    type="success"
-                    :bordered="false"
-                    size="small"
-                    >当前发布</n-tag
-                  >
-                  <n-button
-                    size="small"
-                    secondary
-                    @click="s.run(() => operation(r.id), '已恢复为草稿')"
-                    >恢复到草稿</n-button
-                  >
-                </div>
-                <div v-for="b in r.builds" :key="b.id" class="build-line">
-                  <time>构建于 {{ dateText(b.created) }}</time>
-                  <details v-if="b.inputs.length">
-                    <summary>快照 · {{ b.inputs.length }}</summary>
-                    <code v-for="input in b.inputs" :key="input">{{
-                      input
-                    }}</code>
-                  </details>
-                </div>
-              </article>
+              <!-- @vue-generic {Revision} -->
+              <HistoryList
+                :key="historyVersion"
+                v-slot="{ item: r }"
+                :path="'profiles/' + draft.id + '/history'"
+                empty="暂无记录"
+              >
+                <article class="revision">
+                  <div class="record-heading">
+                    <b>{{ dateText(r.created) }}</b>
+                    <n-tag
+                      v-if="r.current"
+                      type="success"
+                      :bordered="false"
+                      size="small"
+                      >当前发布</n-tag
+                    >
+                    <n-button
+                      size="small"
+                      secondary
+                      @click="s.run(() => operation(r.id), '已恢复为草稿')"
+                      >恢复到草稿</n-button
+                    >
+                  </div>
+                  <div v-for="b in r.builds" :key="b.id" class="build-line">
+                    <time>构建于 {{ dateText(b.created) }}</time>
+                    <details v-if="inputs(b).length">
+                      <summary>快照 · {{ inputs(b).length }}</summary>
+                      <code v-for="input in inputs(b)" :key="input">{{
+                        input
+                      }}</code>
+                    </details>
+                  </div>
+                </article></HistoryList
+              >
             </DisclosureItem></n-collapse
           >
         </section> </template

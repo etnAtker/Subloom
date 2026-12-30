@@ -1,4 +1,3 @@
-import { ruleLines } from "../../utils/ruleLines";
 import type { Types } from "../../api/models";
 
 export function move<T>(arr: T[], i: number, d: number) {
@@ -7,14 +6,12 @@ export function move<T>(arr: T[], i: number, d: number) {
 
 export function bindRule(
   bindings: Types["Binding"][],
-  rules: Types["Ruleset"][],
+  rules: Pick<Types["RuleItem"], "id" | "hasMatch">[],
   id: string,
   target: Types["Input"] = builtin("DIRECT"),
 ) {
-  const at = bindings.findIndex((binding) =>
-    ruleLines(
-      rules.find((rule) => rule.id === binding.rulesetId)?.content ?? "",
-    ).includes("MATCH"),
+  const at = bindings.findIndex(
+    (binding) => rules.find((rule) => rule.id === binding.rulesetId)?.hasMatch,
   );
   bindings.splice(at < 0 ? bindings.length : at, 0, {
     rulesetId: id,

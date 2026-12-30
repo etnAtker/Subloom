@@ -51,6 +51,10 @@ public class SharingTests
         Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync(grant, new GrantInput(bob, [src]))).StatusCode);
         Assert.Empty((await b.GetFromJsonAsync<Source[]>("/api/sources"))!);
         (await a.PostAsJsonAsync(grant, new GrantInput(bob, [src, match]))).EnsureSuccessStatusCode();
+        var item = Assert.Single((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/shared"))!);
+        Assert.False(item.TryGetProperty("document", out _));
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/profiles/{profile}")).StatusCode);
+        Assert.Contains("SG", await b.GetStringAsync($"/api/resources/{src}/content"));
         var copy = await Create(b, $"profiles/{profile}/copy", new { });
         await Create(b, $"profiles/{copy}/publish?version=1", new { });
         var link = await Create(b, $"profiles/{copy}/tokens", new TokenInput("phone"));
@@ -79,6 +83,7 @@ public class SharingTests
         var background = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
         var stale = await background.Profiles.SingleAsync(p => p.Id == copy);
         (await a.DeleteAsync($"/api/resources/{src}/grants/{bob}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/resources/{src}/content")).StatusCode);
         stale.CurrentBuildId = Guid.NewGuid();
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => background.SaveChangesAsync());
         using var revoked = new HttpRequestMessage(HttpMethod.Get, path);

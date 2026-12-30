@@ -17,7 +17,7 @@ function create() {
     async () => {
       await s.api("users", { name: name.value, password: password.value });
       clear();
-      await s.refresh();
+      await s.loadUsers();
     },
     "已创建",
     "create-user",
@@ -26,7 +26,7 @@ function create() {
 function edit(id: string, data: object) {
   return s.run(async () => {
     await s.api("users/" + id, data, "PATCH");
-    await s.refresh();
+    await s.loadUsers();
   }, "已更新");
 }
 const selected = ref(""),

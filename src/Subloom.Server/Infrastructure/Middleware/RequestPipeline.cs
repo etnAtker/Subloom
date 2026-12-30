@@ -20,6 +20,12 @@ internal static class RequestPipeline
         forwarded.KnownProxies.Clear();
         forwarded.KnownIPNetworks.Clear();
         app.UseForwardedHeaders(forwarded);
+        // 仅压缩静态资源和不含凭据的管理查询。
+        app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/assets")
+            || ctx.Request.Path.StartsWithSegments("/api/catalog")
+            || ctx.Request.Path.StartsWithSegments("/api/tasks")
+            || ctx.Request.Path == "/api/profiles/nodes",
+            branch => branch.UseResponseCompression());
         if (app.Environment.IsDevelopment()) app.MapOpenApi();
         app.UseDefaultFiles();
         app.UseStaticFiles(new StaticFileOptions

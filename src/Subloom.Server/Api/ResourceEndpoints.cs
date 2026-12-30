@@ -11,6 +11,18 @@ internal static class ResourceEndpoints
 {
     internal static void MapResources(this RouteGroupBuilder api)
     {
+        api.MapGet("/resources/{id:guid}/content", async (Guid id, ResourceService service, ClaimsPrincipal user) =>
+            Results.Text(await service.ContentAsync(user.GetUserId(), id)));
+        api.MapGet("/resources/settings", (Guid? id, bool source, SubloomDbContext db, ClaimsPrincipal user) =>
+        {
+            var owner = user.GetUserId();
+            return db.Resources.Where(r => r.OwnerId == owner && r.Url != null && r.Source == source &&
+                (id == null || r.Id == id)).Select(r => new
+                {
+                    r.Id, r.Url, r.Enabled, r.AgentId, r.MirrorId, r.Format, r.Cron, r.Zone, r.UserAgent,
+                    headers = id == null ? null : r.Headers
+                }).ToArrayAsync();
+        });
         api.MapGet("/sources", (ResourceService service, ClaimsPrincipal user) =>
             service.ListSourcesAsync(user.GetUserId()));
         api.MapGet("/rulesets", (ResourceService service, ClaimsPrincipal user) => service.ListRulesAsync(user.GetUserId()));

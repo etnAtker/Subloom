@@ -34,21 +34,31 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         await builder.RebuildAsync([id], "手动");
     }
 
-    internal async Task<List<object>> HistoryAsync(Guid owner, Guid id)
+    internal async Task<List<object>> HistoryAsync(Guid owner, Guid id, int? offset = null, int? limit = null)
     {
-        var p = await db.Profiles.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == owner);
-        if (p == null) throw new EntityNotFoundException();
-        var revisions = await db.Revisions.Where(r => r.ProfileId == id).OrderByDescending(r => r.Created).ToListAsync();
-        var rows = new List<object>();
-        foreach (var r in revisions)
+        var p = await db.Profiles.Where(p => p.Id == id && p.OwnerId == owner)
+            .Select(p => new { p.PublishedRevisionId }).SingleOrDefaultAsync() ?? throw new EntityNotFoundException();
+        var visible = (await db.VisibleResources(owner)
+            .Select(r => r.Id).ToArrayAsync()).ToHashSet();
+        var skip = Math.Max(0, offset ?? 0);
+        var page = new List<(Guid Id, DateTime Created)>();
+        // 授权过滤后再分页，避免已撤销的依赖造成空页。
+        await foreach (var r in db.Revisions.Where(r => r.ProfileId == id).OrderByDescending(r => r.Created)
+            .ThenByDescending(r => r.Id).Select(r => new { r.Id, r.Created, r.Document }).AsAsyncEnumerable())
         {
-            var document = JsonSerializer.Deserialize<Profile>(r.Document)!;
-            if ((await DependencyService.Missing(db, owner, DependencyService.References(document))).Length > 0) continue;
-            var builds = await db.Builds.Where(b => b.RevisionId == r.Id).OrderByDescending(b => b.Created)
-                .Select(b => new { b.Id, b.Created, b.Inputs }).ToArrayAsync();
-            rows.Add(new { r.Id, r.Created, current = p.PublishedRevisionId == r.Id, builds });
+            if (!DependencyService.References(JsonSerializer.Deserialize<Profile>(r.Document)!).All(visible.Contains)) continue;
+            if (skip-- > 0) continue;
+            page.Add((r.Id, r.Created));
+            if (limit.HasValue && page.Count >= Math.Max(1, limit.Value)) break;
         }
-        return rows;
+        var ids = page.Select(r => r.Id).ToArray();
+        var builds = (await db.Builds.Where(b => ids.Contains(b.RevisionId)).OrderByDescending(b => b.Created)
+            .Select(b => new { b.RevisionId, b.Id, b.Created, b.Inputs }).ToArrayAsync()).ToLookup(b => b.RevisionId);
+        return page.Select(r => (object)new
+        {
+            r.Id, r.Created, current = p.PublishedRevisionId == r.Id,
+            builds = builds[r.Id].Select(b => new { b.Id, b.Created, b.Inputs })
+        }).ToList();
     }
 
     internal async Task<Guid> RestoreAsync(Guid owner, Guid id, Guid revision, int version)

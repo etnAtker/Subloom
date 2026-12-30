@@ -7,9 +7,11 @@ export function createApi(
     data?: unknown,
     method = data === undefined ? "GET" : "POST",
     onSuccess?: (headers: Headers) => void,
+    signal?: AbortSignal,
   ) {
     const res = await fetch("/api/" + path, {
       method,
+      signal,
       headers: {
         "Content-Type": "application/json",
         "X-CSRF": getCsrf(),

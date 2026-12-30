@@ -1,23 +1,41 @@
 <script setup lang="ts">
+import { useStore } from "../stores/store";
 import { computed, ref } from "vue";
 import { NButton, NInput, NModal, useMessage } from "naive-ui";
 import { Eye, Copy } from "lucide-vue-next";
-const props = defineProps<{ title: string; content: string; count?: number }>();
+const props = defineProps<{
+  title: string;
+  content?: string;
+  resourceId?: string;
+  count?: number;
+}>();
 const open = ref(false),
   query = ref("");
 const message = useMessage();
+const s = useStore();
+const text = ref("");
+async function show() {
+  const id = props.resourceId;
+  const content = id
+    ? await s.api("resources/" + id + "/content")
+    : props.content;
+  if (id !== props.resourceId) return;
+  text.value = content ?? "";
+  query.value = "";
+  open.value = true;
+}
 const filtered = computed(() => {
   const key = query.value.trim().toLowerCase();
   return key
-    ? props.content
+    ? text.value
         .split("\n")
         .filter((line) => line.toLowerCase().includes(key))
         .join("\n")
-    : props.content;
+    : text.value;
 });
 async function copy() {
   try {
-    await navigator.clipboard.writeText(props.content);
+    await navigator.clipboard.writeText(text.value);
     message.success("已复制");
   } catch {
     message.error("无法访问剪贴板，请手动复制");
@@ -29,10 +47,7 @@ async function copy() {
     quaternary
     size="small"
     :aria-label="'预览' + title"
-    @click="
-      query = '';
-      open = true;
-    "
+    @click="s.run(show)"
     ><Eye />{{ count === undefined ? "查看内容" : count + " 条" }}</n-button
   >
   <n-modal

@@ -20,8 +20,11 @@ const labels = {
   days: "日志天数",
 };
 async function load() {
-  await s.refresh();
-  policy.value = await s.api("maintenance/retention");
+  [policy.value] = await Promise.all([
+    s.api("maintenance/retention"),
+    s.loadAgents(),
+    s.loadMirrors(),
+  ]);
 }
 async function manage(id: string, action: string) {
   if (
@@ -35,7 +38,7 @@ async function manage(id: string, action: string) {
   );
   token.value = response.token || "";
   agentName.value = "";
-  await s.refresh();
+  await s.loadAgents();
 }
 async function maintenance(action: string) {
   if (

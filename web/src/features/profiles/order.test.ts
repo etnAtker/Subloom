@@ -4,9 +4,9 @@ import { bindRule, move } from "./order";
 
 it("新规则插在兜底前，调整顺序保留绑定目标", () => {
   const rules = [
-    { id: "rest", name: "兜底", content: "# 默认策略\nMATCH\n" },
-    { id: "local", name: "本地", content: "DOMAIN,lan.test" },
-    { id: "games", name: "游戏", content: "DOMAIN,game.test" },
+    { id: "rest", name: "兜底", hasMatch: true },
+    { id: "local", name: "本地", hasMatch: false },
+    { id: "games", name: "游戏", hasMatch: false },
   ];
   const bindings: Types["Binding"][] = [];
   for (const rule of rules) bindRule(bindings, rules, rule.id);

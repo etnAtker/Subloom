@@ -1,18 +1,19 @@
 import { computed } from "vue";
 import { useStore } from "../../stores/store";
-import { ruleLines } from "../../utils/ruleLines";
+
 export function useResourceRows(source: boolean) {
   const s = useStore();
-  const list = computed(() =>
-    (source ? s.sources : s.rules)
+  const list = computed(() => {
+    const states = new Map(s.states.map((x) => [x.id, x]));
+    return (source ? s.sources : s.rules)
       .map((r) => ({
         ...r,
-        count: source ? 0 : ruleLines(r.content).length,
-        prefix: "prefix" in r ? (r.prefix as string) : "",
-        state: s.states.find((x) => x.id === r.id)!,
+        count: "count" in r ? Number(r.count) : 0,
+        prefix: "prefix" in r ? r.prefix : "",
+        state: states.get(r.id)!,
       }))
-      .filter((r) => r.state),
-  );
+      .filter((r) => r.state);
+  });
   return list;
 }
 export type Resource = ReturnType<typeof useResourceRows>["value"][number];

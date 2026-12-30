@@ -38,7 +38,10 @@ function uniqueName(name: string, items: { name: string }[]) {
     result = name + " (" + i + ")";
   return result;
 }
-export function missingSources(p: Profile, sources: Types["Source"][]) {
+export function missingSources(
+  p: Profile,
+  sources: Pick<Types["SourceItem"], "id" | "name">[],
+) {
   const existing = new Set(
     p.collections
       .filter(
@@ -55,7 +58,10 @@ export function missingSources(p: Profile, sources: Types["Source"][]) {
     (x) => p.sourceIds.includes(x.id) && !existing.has(x.id),
   );
 }
-export function createCollections(p: Profile, sources: Types["Source"][]) {
+export function createCollections(
+  p: Profile,
+  sources: Pick<Types["SourceItem"], "id" | "name">[],
+) {
   for (const source of sources)
     p.collections.push({
       id: crypto.randomUUID(),
@@ -64,13 +70,16 @@ export function createCollections(p: Profile, sources: Types["Source"][]) {
       inputs: [refTo("source", source.id)],
     });
 }
-export function unboundRules(p: Profile, rules: Types["Ruleset"][]) {
+export function unboundRules(
+  p: Profile,
+  rules: Pick<Types["RuleItem"], "id" | "name" | "hasMatch">[],
+) {
   const bound = new Set(p.ruleBindings.map((b) => b.rulesetId));
   return rules.filter((r) => !bound.has(r.id));
 }
 export function createGroups(
   p: Profile,
-  rules: Types["Ruleset"][],
+  rules: Pick<Types["RuleItem"], "id" | "name" | "hasMatch">[],
   members: Types["Input"][],
 ) {
   const reserved = groupTargets([]).map((x) => ({ name: x.label }));

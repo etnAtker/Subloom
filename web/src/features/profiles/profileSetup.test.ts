@@ -39,7 +39,7 @@ it("跳过已有绑定，保留兜底顺序和独立成员", () => {
   const rules = ["MATCH", "a", "b"].map((id) => ({
     id,
     name: id,
-    content: id,
+    hasMatch: id === "MATCH",
   }));
   p.ruleBindings.push({ rulesetId: "MATCH", target: builtin("DIRECT") });
   createGroups(p, rules, [builtin("DIRECT"), refTo("collection", "hk")]);

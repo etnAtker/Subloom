@@ -9,7 +9,7 @@ import type { Types } from "../../api/models";
 import ContentPreview from "../../components/ContentPreview.vue";
 import SortList from "../../components/SortList.vue";
 import AppSelect from "../../components/AppSelect.vue";
-import { ruleLines } from "../../utils/ruleLines";
+
 import { move, bindRule, inputKey, groupTargets } from "./order";
 const s = useStore();
 const p = defineModel<Types["Profile"]>({ required: true });
@@ -21,9 +21,7 @@ const newName = ref(""),
   newContent = ref("");
 const creating = ref(false);
 const matchIndex = computed(() =>
-  p.value.ruleBindings.findIndex((b) =>
-    ruleLines(rule(b.rulesetId)?.content ?? "").includes("MATCH"),
-  ),
+  p.value.ruleBindings.findIndex((b) => rule(b.rulesetId)?.hasMatch),
 );
 const hasMatch = computed(() => matchIndex.value >= 0);
 const lastMovable = computed(
@@ -36,7 +34,8 @@ function reorder(from: number, to: number) {
 const matchShortcut = computed(() =>
   s.rules.find(
     (r) =>
-      ruleLines(r.content).join("\n") === "MATCH" &&
+      r.hasMatch &&
+      Number(r.count) === 1 &&
       s.states.some((x) => x.id === r.id && x.owned && x.enabled && !x.remote),
   ),
 );
@@ -44,7 +43,7 @@ const unbound = computed(() =>
   s.rules.filter(
     (r) =>
       !p.value.ruleBindings.some((b) => b.rulesetId === r.id) &&
-      !(hasMatch.value && ruleLines(r.content).join("\n") === "MATCH") &&
+      !(hasMatch.value && r.hasMatch && Number(r.count) === 1) &&
       !(r.name === "MATCH" && r.id === matchShortcut.value?.id),
   ),
 );
@@ -58,7 +57,7 @@ async function addMatch() {
   for (let i = 2; s.rules.some((r) => r.name === name); i++)
     name = "MATCH (" + i + ")";
   const id = await s.api("rulesets", { name, content: "MATCH" });
-  await s.refresh();
+  await s.loadResources(false, [id]);
   bind(id);
 }
 async function createRule() {
@@ -66,7 +65,7 @@ async function createRule() {
     name: newName.value,
     content: newContent.value,
   });
-  await s.refresh();
+  await s.loadResources(false, [id]);
   bind(id);
   newName.value = newContent.value = "";
   creating.value = false;
@@ -140,8 +139,8 @@ function bind(id: string) {
         <ContentPreview
           v-if="rule(b.rulesetId)"
           :title="rule(b.rulesetId)!.name"
-          :content="rule(b.rulesetId)!.content"
-          :count="ruleLines(rule(b.rulesetId)!.content).length"
+          :resource-id="b.rulesetId"
+          :count="Number(rule(b.rulesetId)!.count)"
         />
         <AppSelect
           label="规则目标"

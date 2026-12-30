@@ -1,7 +1,7 @@
 import { ref } from "vue";
 import { useMessage } from "naive-ui";
 import { useStore } from "../../stores/store";
-export function useResourceRefresh() {
+export function useResourceRefresh(source: boolean) {
   const s = useStore();
   const message = useMessage();
   const refreshing = ref(new Map<string, symbol>());
@@ -19,7 +19,7 @@ export function useResourceRefresh() {
         if (s.session?.user?.id !== owner) return;
         tasks = await s.api("tasks/running", tasks);
       }
-      await s.refresh();
+      await s.loadResources(source, pending);
     } catch (e) {
       message.error((e as Error).message);
     } finally {

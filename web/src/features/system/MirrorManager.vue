@@ -46,7 +46,7 @@ async function save() {
     item ? "PUT" : "POST",
   );
   open.value = false;
-  await s.refresh();
+  await s.loadMirrors();
 }
 async function remove(item: Mirror) {
   const impact = item.count
@@ -55,7 +55,7 @@ async function remove(item: Mirror) {
   if (!(await confirmAction("删除镜像「" + item.name + "」？" + impact)))
     return;
   await s.api("mirrors/" + item.id, undefined, "DELETE");
-  await s.refresh();
+  await s.loadMirrors();
 }
 </script>
 <template>

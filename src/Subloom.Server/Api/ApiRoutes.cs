@@ -14,6 +14,7 @@ internal static class ApiRoutes
     {
         var api = routes.MapGroup("/api").RequireAuthorization();
         api.AddEndpointFilter(HandleErrors);
+        api.MapCatalog();
         api.MapAgents();
         api.MapMirrors();
         api.MapSharing();

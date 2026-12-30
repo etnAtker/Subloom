@@ -36,6 +36,8 @@ public static class ServerSetup
             .PersistKeysToFileSystem(data.CreateSubdirectory("keys"));
         services.AddDbContext<SubloomDbContext>(o => o.UseSqlite(connection.ToString()));
         services.AddServerAuthentication();
+        services.AddMemoryCache();
+        services.AddResponseCompression(options => options.EnableForHttps = true);
 
         services.AddScoped<AccountService>();
         services.AddScoped<AgentService>();

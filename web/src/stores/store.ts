@@ -1,19 +1,28 @@
 import { createApi } from "../api/client";
 import { defineStore } from "pinia";
-import type { Mirror, Agent, State, Draft, Types } from "../api/models";
-import { ref } from "vue";
+import type {
+  Mirror,
+  Agent,
+  State,
+  ProfileItem,
+  Named,
+  Types,
+} from "../api/models";
+import { computed, ref } from "vue";
 export const useStore = defineStore("app", () => {
-  const states = ref<State[]>([]),
+  const sourceStates = ref<State[]>([]),
+    ruleStates = ref<State[]>([]),
+    states = computed(() => [...sourceStates.value, ...ruleStates.value]),
     agents = ref<Agent[]>([]),
-    shared = ref<Draft[]>([]);
+    shared = ref<Named[]>([]);
   const session = ref<Types["Session"]>();
   const error = ref(""),
     message = ref(""),
     pending = ref(new Set<string>());
   const busy = (key: string) => pending.value.has(key);
-  const profiles = ref<Draft[]>([]),
-    sources = ref<Types["Source"][]>([]),
-    rules = ref<Types["Ruleset"][]>([]);
+  const profiles = ref<ProfileItem[]>([]),
+    sources = ref<Types["SourceItem"][]>([]),
+    rules = ref<Types["RuleItem"][]>([]);
   const mirrors = ref<Mirror[]>([]);
   const users = ref<Types["Member"][]>([]);
   const api = createApi(
@@ -27,39 +36,60 @@ export const useStore = defineStore("app", () => {
     const request = ++generation;
     const current = await api("auth/session");
     if (request !== generation) return;
-    session.value = current;
-    if (session.value?.user) {
-      const data = await Promise.all([
-        api("profiles"),
-        api("sources"),
-        api("rulesets"),
-        session.value.user.admin ? api("users") : [],
-        api("resources"),
-        api("agents"),
-        api("profiles/shared"),
-        api("mirrors"),
-      ]);
-      if (request !== generation) return;
-      [
-        profiles.value,
-        sources.value,
-        rules.value,
-        users.value,
-        states.value,
-        agents.value,
-        shared.value,
-        mirrors.value,
-      ] = data;
-    } else {
+    if (session.value?.user?.id !== current.user?.id) {
+      requests.clear();
       profiles.value = [];
       sources.value = [];
       rules.value = [];
       users.value = [];
-      states.value = [];
+      sourceStates.value = [];
+      ruleStates.value = [];
       agents.value = [];
       shared.value = [];
       mirrors.value = [];
     }
+    session.value = current;
+  }
+  const requests = new Map<string, symbol>();
+  async function load<T>(key: string, target: { value: T }) {
+    const request = Symbol();
+    requests.set(key, request);
+    const data = await api(key);
+    if (requests.get(key) === request) target.value = data;
+  }
+  const loadProfiles = () => load("catalog/profiles", profiles);
+  const loadShared = () => load("catalog/shared", shared);
+  const loadUsers = () => load("users", users);
+  const loadAgents = () => load("agents", agents);
+  const loadMirrors = () => load("mirrors", mirrors);
+  async function loadResources(source: boolean, ids?: string[]) {
+    if (ids && !ids.length) return;
+    const path = "catalog/resources?source=" + source;
+    const owner = session.value?.user?.id;
+    const request = ids ? requests.get(path) : Symbol();
+    if (!ids) requests.set(path, request!);
+    const data: Types["ResourceCatalog"] = await api(path, ids);
+    if (requests.get(path) !== request || session.value?.user?.id !== owner)
+      return;
+    const selected = new Set(ids);
+    function merge<T extends { id: string }>(current: T[], rows: T[]) {
+      if (!ids) return rows;
+      const changes = new Map(rows.map((row) => [row.id, row]));
+      const next: T[] = [];
+      for (const row of current) {
+        if (!selected.has(row.id)) next.push(row);
+        else {
+          const updated = changes.get(row.id);
+          if (updated) next.push(updated);
+          changes.delete(row.id);
+        }
+      }
+      return next.concat([...changes.values()]);
+    }
+    const states = source ? sourceStates : ruleStates;
+    states.value = merge(states.value, data.states);
+    if (source) sources.value = merge(sources.value, data.sources);
+    else rules.value = merge(rules.value, data.rules);
   }
   async function run(action: () => Promise<void>, success = "", key?: string) {
     if (key && busy(key)) return;
@@ -86,6 +116,12 @@ export const useStore = defineStore("app", () => {
     users,
     api,
     refresh,
+    loadProfiles,
+    loadShared,
+    loadUsers,
+    loadAgents,
+    loadMirrors,
+    loadResources,
     run,
     error,
     message,

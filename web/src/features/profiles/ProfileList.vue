@@ -2,22 +2,22 @@
 import { NEmpty, NButton, NTag } from "naive-ui";
 import { Plus } from "lucide-vue-next";
 import { useStore } from "../../stores/store";
-import type { Draft } from "../../api/models";
+import type { ProfileItem } from "../../api/models";
 import { useConfirm } from "../../composables/useConfirm";
 import { status } from "./profileStatus";
 const s = useStore();
 const confirmAction = useConfirm();
 const emit = defineEmits<{
   create: [];
-  open: [item: Draft];
-  distribute: [item: Draft];
+  open: [item: ProfileItem];
+  distribute: [item: ProfileItem];
 }>();
-async function removeProfile(item: Draft) {
+async function removeProfile(item: ProfileItem) {
   const warning = item.currentBuildId ? "所有订阅链接将立即失效。" : "";
   if (!(await confirmAction("删除配置「" + item.name + "」？" + warning)))
     return;
   await s.api("profiles/" + item.id, undefined, "DELETE");
-  await s.refresh();
+  await s.loadProfiles();
 }
 </script>
 <template>
@@ -77,7 +77,7 @@ async function removeProfile(item: Draft) {
         @click="
           s.run(async () => {
             await s.api('profiles/' + item.id + '/copy', {});
-            await s.refresh();
+            await s.loadProfiles();
           }, '已创建私有草稿')
         "
       >

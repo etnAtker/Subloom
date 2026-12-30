@@ -11,11 +11,7 @@ internal sealed class ResourceService(SubloomDbContext db, ProfileBuildService b
 {
     internal Task<List<Ruleset>> ListRulesAsync(Guid owner) => db.OwnedRules(owner).ToListAsync();
 
-    internal IQueryable<ResourceState> VisibleTo(Guid owner)
-    {
-        var shared = db.Shared(owner);
-        return db.Resources.Where(r => r.OwnerId == owner || shared.Contains(r.Id));
-    }
+    internal IQueryable<ResourceState> VisibleTo(Guid owner) => db.VisibleResources(owner);
 
     internal async Task<Guid> CreateAsync(Guid owner, ResourceInput input, bool source)
     {
@@ -73,12 +69,24 @@ internal sealed class ResourceService(SubloomDbContext db, ProfileBuildService b
         await builder.RebuildAsync(affected, "本地修改");
     }
 
+    internal async Task<string> ContentAsync(Guid owner, Guid id)
+    {
+        var state = await VisibleTo(owner).Where(r => r.Id == id)
+            .Select(r => new { r.Source, r.OwnerId }).SingleOrDefaultAsync() ?? throw new EntityNotFoundException();
+        if (!state.Source)
+            return (await db.OwnedRules(owner, [id]).SingleOrDefaultAsync())?.Content ?? throw new EntityNotFoundException();
+        var row = await db.OwnedSources(owner, [id]).SingleOrDefaultAsync() ?? throw new EntityNotFoundException();
+        return VisibleContent(row, state.OwnerId == owner).Content;
+    }
+
+    private static Source VisibleContent(Source row, bool owned) => owned || row.Content == "" ? row :
+        row with { Content = YamlConfig.NodeContent(row.Content) };
+
     internal async Task<Source[]> ListSourcesAsync(Guid owner)
     {
         var own = await db.Sources.Where(s => s.OwnerId == owner).Select(s => s.Id).ToListAsync();
         var rows = await db.OwnedSources(owner).ToListAsync();
-        return rows.Select(s => own.Contains(s.Id) || s.Content == "" ? s :
-            s with { Content = YamlConfig.NodeContent(s.Content) }).ToArray();
+        return rows.Select(s => VisibleContent(s, own.Contains(s.Id))).ToArray();
     }
 
     internal async Task SetEnabledAsync(Guid owner, Guid id, bool enabled)

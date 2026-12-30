@@ -140,7 +140,7 @@ const mirror = computed(() =>
 );
 async function save() {
   const result = await s.api("resources/remote", patch.value, "PATCH");
-  await s.refresh();
+  await s.loadResources(props.source, result.changed);
   message.success(`已修改 ${result.changed.length} 项`);
   emit("saved", result.tasks);
 }

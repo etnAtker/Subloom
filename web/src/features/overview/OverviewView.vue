@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import RefreshHeader from "../../components/RefreshHeader.vue";
-import { computed } from "vue";
+import { ref } from "vue";
 import { NButton } from "naive-ui";
 import {
   Layers,
@@ -12,56 +12,65 @@ import {
 import { useStore } from "../../stores/store";
 const s = useStore();
 defineEmits<{ navigate: [page: string] }>();
-const items = computed(() => [...s.sources, ...s.rules, ...s.profiles]);
-const trouble = computed(() =>
-  s.states.filter(
-    (x) =>
-      x.settings?.error ||
-      (x.settings?.nextFetchAt &&
-        Date.parse(x.settings.nextFetchAt + "Z") < Date.now()),
-  ),
-);
+type Issue = { id: string; name: string; error?: string };
+const summary = ref<{
+  sources: number;
+  rules: number;
+  profiles: number;
+  errors: Issue[];
+  trouble: Issue[];
+}>();
+async function load() {
+  [summary.value] = await Promise.all([
+    s.api("catalog/overview"),
+    s.loadAgents(),
+  ]);
+}
 </script>
 <template>
-  <RefreshHeader title="概览" :load="s.refresh" />
-  <div class="summary-grid">
-    <n-button
-      v-for="item in [
-        { title: '配置', count: s.profiles.length, icon: SlidersHorizontal },
-        { title: '订阅源', count: s.sources.length, icon: Network },
-        { title: '规则碎片', count: s.rules.length, icon: Layers },
-      ]"
-      :key="item.title"
-      @click="$emit('navigate', item.title)"
-    >
-      <component :is="item.icon" aria-hidden="true" /><span>{{
-        item.title
-      }}</span
-      ><b>{{ item.count }}</b></n-button
-    >
-  </div>
-  <section class="card trouble-list">
-    <h2>需要处理</h2>
-    <p
-      v-if="
-        !trouble.length &&
-        !s.agents.some((a) => a.enabled && !a.online) &&
-        !s.profiles.some((p) => p.error)
-      "
-    >
-      <CircleCheck />暂无异常
-    </p>
-    <p v-for="r in trouble" :key="r.id">
-      <CircleAlert /> {{ items.find((x) => x.id === r.id)?.name }} ·
-      {{ r.settings?.error || "已过更新时间" }}
-    </p>
-    <p v-for="a in s.agents.filter((a) => a.enabled && !a.online)" :key="a.id">
-      <CircleAlert /> {{ a.name }} · 出口离线
-    </p>
-    <p v-for="p in s.profiles.filter((x) => x.error)" :key="p.id!">
-      <CircleAlert /> {{ p.name }} · {{ p.error }}
-    </p>
-  </section>
+  <RefreshHeader title="概览" :load="load" /><template v-if="summary">
+    <div class="summary-grid">
+      <n-button
+        v-for="item in [
+          { title: '配置', count: summary.profiles, icon: SlidersHorizontal },
+          { title: '订阅源', count: summary.sources, icon: Network },
+          { title: '规则碎片', count: summary.rules, icon: Layers },
+        ]"
+        :key="item.title"
+        @click="$emit('navigate', item.title)"
+      >
+        <component :is="item.icon" aria-hidden="true" /><span>{{
+          item.title
+        }}</span
+        ><b>{{ item.count }}</b></n-button
+      >
+    </div>
+    <section class="card trouble-list">
+      <h2>需要处理</h2>
+      <p
+        v-if="
+          !summary.trouble.length &&
+          !s.agents.some((a) => a.enabled && !a.online) &&
+          !summary.errors.length
+        "
+      >
+        <CircleCheck />暂无异常
+      </p>
+      <p v-for="r in summary.trouble" :key="r.id">
+        <CircleAlert /> {{ r.name }} ·
+        {{ r.error || "已过更新时间" }}
+      </p>
+      <p
+        v-for="a in s.agents.filter((a) => a.enabled && !a.online)"
+        :key="a.id"
+      >
+        <CircleAlert /> {{ a.name }} · 出口离线
+      </p>
+      <p v-for="p in summary.errors" :key="p.id!">
+        <CircleAlert /> {{ p.name }} · {{ p.error }}
+      </p>
+    </section>
+  </template>
 </template>
 <style scoped>
 .summary-grid {

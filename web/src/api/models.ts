@@ -8,15 +8,9 @@ export type Draft = Types["Draft"] & {
   unpublishedChanges?: boolean;
   blocked?: boolean;
 };
-export type State = {
-  id: string;
-  source: boolean;
-  owned: boolean;
-  remote: boolean;
-  enabled: boolean;
-  detected?: string;
-  settings?: Types["ResourceState"];
-};
+export type ProfileItem = Omit<Draft, "document">;
+export type Named = { id: string; name: string };
+export type State = Types["StateItem"];
 export type Agent = {
   id: string;
   name: string;

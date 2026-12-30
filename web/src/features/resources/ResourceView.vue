@@ -9,6 +9,7 @@ import {
   NDrawerContent,
   NModal,
   NEmpty,
+  NSpin,
   useMessage,
 } from "naive-ui";
 import { Ellipsis, RefreshCw, ArrowLeft } from "lucide-vue-next";
@@ -17,6 +18,8 @@ import ContentPreview from "../../components/ContentPreview.vue";
 import SharePanel from "../sharing/SharePanel.vue";
 import BatchEdit from "./BatchEdit.vue";
 import BatchResources from "./BatchResources.vue";
+import type { Types } from "../../api/models";
+import type { RemoteRow } from "./remoteEdit";
 import { blank } from "./resourceInput";
 import { useConfirm } from "../../composables/useConfirm";
 import { useStore } from "../../stores/store";
@@ -47,19 +50,17 @@ const batch = computed(() =>
 );
 
 const editOpen = ref(false);
-const editable = computed(() =>
-  list.value.flatMap((r) =>
-    r.state.owned && r.state.settings?.url
-      ? [
-          {
-            id: r.id,
-            name: r.name,
-            settings: r.state.settings,
-          },
-        ]
-      : [],
-  ),
-);
+const editable = ref<RemoteRow[]>([]);
+async function editBatch() {
+  const settings: Types["ResourceState"][] = await s.api(
+    "resources/settings?source=" + props.source,
+  );
+  editable.value = list.value.flatMap((row) => {
+    const state = settings.find((x) => x.id === row.id);
+    return state ? [{ id: row.id, name: row.name, settings: state }] : [];
+  });
+  editOpen.value = true;
+}
 const query = ref(""),
   selected = computed(() => list.value.find((x) => x.id === id.value));
 const detail = ref(false),
@@ -69,7 +70,7 @@ const detail = ref(false),
 const refs = ref<{ name: string; draft: boolean; published: boolean }[]>([]);
 const nameInput = ref<InstanceType<typeof ResourceEditor>>(),
   panel = ref<HTMLElement>();
-const { refreshing, refresh } = useResourceRefresh();
+const { refreshing, refresh } = useResourceRefresh(props.source);
 const batchSaving = ref(false);
 const saving = computed(() => batchSaving.value || s.busy(route + "-save"));
 watch(
@@ -79,33 +80,55 @@ watch(
   },
   { deep: true, flush: "sync" },
 );
-function select(row?: Resource) {
-  const settings = row?.state.settings;
-  id.value = row?.id ?? "";
-  remote.value = !!row?.state.remote;
-  simple.value = "";
-  content.value = row?.content ?? "";
-  form.value = row
-    ? {
-        ...blank(),
-        name: row.name,
-        prefix: row.prefix,
-        url: settings?.url ?? "",
-        headers: settings?.headers,
-        userAgent: settings?.userAgent,
-        cron: settings?.cron,
-        zone: settings?.zone ?? "UTC",
-        format: settings?.format ?? "auto",
-        agentId: settings?.agentId ?? null,
-        mirrorId: settings?.mirrorId ?? null,
+const loading = ref(false);
+let selection = 0;
+function select(row?: Resource, savedContent?: string) {
+  const seq = ++selection;
+  loading.value = true;
+  return s.run(async () => {
+    try {
+      let settings: Types["ResourceState"] | undefined;
+      let body = "";
+      if (row?.state.owned) {
+        if (row.state.remote) {
+          [settings] = await s.api(
+            "resources/settings?source=" + props.source + "&id=" + row.id,
+          );
+          if (!settings) throw Error("资源已不可用");
+        } else
+          body =
+            savedContent ?? (await s.api("resources/" + row.id + "/content"));
       }
-    : blank();
-  dirty.value = false;
-  bulk.value = false;
-  s.error = "";
-  panel.value?.scrollTo(0, 0);
+      if (seq !== selection) return;
+      id.value = row?.id ?? "";
+      remote.value = !!row?.state.remote;
+      simple.value = "";
+      content.value = body;
+      form.value = row
+        ? {
+            ...blank(),
+            name: row.name,
+            prefix: row.prefix,
+            url: settings?.url ?? "",
+            headers: settings?.headers,
+            userAgent: settings?.userAgent,
+            cron: settings?.cron,
+            zone: settings?.zone ?? "UTC",
+            format: settings?.format ?? "auto",
+            agentId: settings?.agentId ?? null,
+            mirrorId: settings?.mirrorId ?? null,
+          }
+        : blank();
+      dirty.value = false;
+      bulk.value = false;
+      s.error = "";
+      panel.value?.scrollTo(0, 0);
+    } finally {
+      if (seq === selection) loading.value = false;
+    }
+  });
 }
-select(list.value[0]);
+void select(list.value[0]);
 async function switchTo(
   row?: Resource,
   mode: "edit" | "batch" | "back" = "edit",
@@ -116,7 +139,7 @@ async function switchTo(
     return;
   }
   if (dirty.value && !(await confirmAction("放弃未保存的修改？"))) return;
-  select(row);
+  await select(row);
   detail.value = mode !== "back";
   bulk.value = mode === "batch";
   if (!row && mode === "edit") {
@@ -129,16 +152,16 @@ function back() {
 }
 function edited(tasks: Record<string, string>) {
   editOpen.value = false;
-  if (selected.value) select(selected.value);
+  if (selected.value) void select(selected.value);
   void refresh(Object.keys(tasks), Object.values(tasks));
 }
 async function afterBatch(ids: string[], isRemote: boolean, done: boolean) {
   await s.run(async () => {
-    await s.refresh();
+    await s.loadResources(props.source, ids);
     if (isRemote) void refresh(ids);
     if (done && bulk.value && !dirty.value) {
       query.value = "";
-      select(list.value.find((x) => x.id === ids[0]));
+      await select(list.value.find((x) => x.id === ids[0]));
       message.success("已创建 " + ids.length + " 个" + title);
     }
   });
@@ -170,7 +193,8 @@ function save(again: boolean) {
       );
 
       const key = create ? result : id.value;
-      await s.refresh();
+      dirty.value = false;
+      await s.loadResources(props.source, [key]);
       if (create && remote.value) void refresh([key]);
       else if (task) void refresh([key], [task]);
       if (again) {
@@ -184,7 +208,12 @@ function save(again: boolean) {
         nameInput.value?.focus();
       } else {
         if (create) query.value = "";
-        select(list.value.find((x) => x.id === key));
+        if (remote.value) id.value = key;
+        else
+          await select(
+            list.value.find((x) => x.id === key),
+            text,
+          );
       }
     },
     create ? "已创建" : "已更新",
@@ -198,6 +227,7 @@ async function references() {
 async function action(what: "delete" | "copy" | "toggle") {
   const row = selected.value!;
   const target = "resources/" + row.id;
+  let changed = row.id;
   if (what === "delete") {
     refs.value = await s.api(target + "/references");
     if (refs.value.length) {
@@ -207,7 +237,8 @@ async function action(what: "delete" | "copy" | "toggle") {
     if (!(await confirmAction("删除「" + row.name + "」及其共享授权？")))
       return;
     await s.api(target, undefined, "DELETE");
-  } else if (what === "copy") await s.api("rulesets/" + row.id + "/copy", {});
+  } else if (what === "copy")
+    changed = await s.api("rulesets/" + row.id + "/copy", {});
   else {
     if (
       row.state.enabled &&
@@ -216,9 +247,9 @@ async function action(what: "delete" | "copy" | "toggle") {
       return;
     await s.api(target + "/enabled?enabled=" + !row.state.enabled, {});
   }
-  await s.refresh();
+  await s.loadResources(props.source, [changed]);
   if (what === "delete") {
-    select(list.value[0]);
+    await select(list.value[0]);
     detail.value = false;
   }
 }
@@ -256,13 +287,10 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
           ><RefreshCw />全部刷新</n-button
         >
         <n-button
-          v-if="editable.length"
+          v-if="list.some((r) => r.state.owned && r.state.remote)"
           :disabled="dirty || saving"
           :title="dirty ? '请先保存或取消当前修改' : undefined"
-          @click="
-            s.error = '';
-            editOpen = true;
-          "
+          @click="s.run(editBatch)"
           >批量编辑</n-button
         >
         <n-button @click="switchTo(undefined, 'batch')">批量添加</n-button>
@@ -282,8 +310,9 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
         <n-button class="resource-back" text @click="back"
           ><ArrowLeft />返回列表</n-button
         >
+        <n-spin v-if="loading" size="small" />
         <BatchResources
-          v-if="bulk"
+          v-else-if="bulk"
           v-model:saving="batchSaving"
           v-model:dirty="dirty"
           :source="source"
@@ -306,9 +335,15 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
                   ><RefreshCw />刷新</n-button
                 >
                 <ContentPreview
-                  v-if="selected.content"
+                  v-if="selected.hasContent"
+                  :key="selected.id"
                   :title="selected.name"
-                  :content="selected.content"
+                  :resource-id="
+                    selected.state.owned && !selected.state.remote
+                      ? undefined
+                      : selected.id
+                  "
+                  :content="content"
                 />
                 <n-button
                   v-if="!source && !selected.state.owned"
@@ -377,7 +412,6 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
           <template v-else
             ><h2>{{ selected.name }}</h2>
             <div><n-tag>共享给我</n-tag></div>
-            <pre v-if="selected.content">{{ selected.content }}</pre>
           </template>
         </template>
       </section>

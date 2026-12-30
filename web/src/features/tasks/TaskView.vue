@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import RefreshHeader from "../../components/RefreshHeader.vue";
-import { computed, ref } from "vue";
+import type { Named } from "../../api/models";
+import { ref } from "vue";
 import { NButton, NDatePicker, NTag } from "naive-ui";
 import HistoryList from "../../components/HistoryList.vue";
 import AppSelect from "../../components/AppSelect.vue";
@@ -12,9 +13,12 @@ const s = useStore(),
 const filter = ref(""),
   stage = ref(""),
   since = ref<number | null>(null);
-const items = computed(() => [...s.sources, ...s.rules, ...s.profiles]);
+const items = ref<Named[]>([]);
 async function load() {
-  await s.refresh();
+  filterTasks();
+  items.value = await s.api("catalog/objects");
+}
+function filterTasks() {
   const query = new URLSearchParams();
   if (filter.value) query.set("id", filter.value);
   if (stage.value) query.set("stage", stage.value);
@@ -26,10 +30,7 @@ async function load() {
 </script>
 <template>
   <RefreshHeader title="任务" :load="load" />
-  <form
-    class="row task-filter"
-    @submit.prevent="s.run(load, '', 'system-load')"
-  >
+  <form class="row task-filter" @submit.prevent="filterTasks">
     <AppSelect
       v-model="filter"
       label="对象"

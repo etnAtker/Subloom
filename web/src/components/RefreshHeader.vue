@@ -8,7 +8,8 @@ const { load, title } = defineProps<{
   title: string;
 }>();
 const s = useStore();
-onMounted(() => s.run(load, "", "system-load"));
+const key = "refresh-" + title;
+onMounted(() => s.run(load, "", key));
 </script>
 <template>
   <div class="row spread">
@@ -16,8 +17,8 @@ onMounted(() => s.run(load, "", "system-load"));
     <n-button
       size="small"
       secondary
-      :loading="s.busy('system-load')"
-      @click="s.run(load, '', 'system-load')"
+      :loading="s.busy(key)"
+      @click="s.run(load, '', key)"
     >
       <RefreshCw />刷新状态
     </n-button>
