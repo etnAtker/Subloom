@@ -21,6 +21,9 @@ public class SelectionTests
             "\n" + BuildTests.Local("Unused").Content };
         var yaml = YamlConfig.Mapping(ProfileBuilder.Build(profile, [changed], [rule]));
         Assert.Single(((YamlSequenceNode)yaml["proxies"]).Children);
+        var wrongSource = input with { SourceId = Guid.NewGuid() };
+        var invalid = profile with { Collections = [list with { Inputs = [wrongSource] }] };
+        Assert.Throws<InvalidDataException>(() => new NodeSelection(invalid, [changed]).Expand(list.Id));
         Assert.Equal("VIP-HK", yaml["proxies"][0]["name"].ToString());
         Assert.Throws<InvalidDataException>(() => ProfileBuilder.Build(profile,
             [changed with { Content = changed.Content.Replace("HK","JP") }], [rule]));

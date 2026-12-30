@@ -6,6 +6,14 @@ public sealed class NodeSelection(Profile profile, Source[] sources)
 {
     public Node[] Nodes { get; } = profile.SourceIds.SelectMany(id => YamlConfig.Parse(
         sources.FirstOrDefault(s => s.Id == id) ?? throw new InvalidDataException($"缺少来源 {id}"))).ToArray();
+    private ILookup<string, Node>? exact;
+    private Node? FindNode(Input input)
+    {
+        if (input.NodeId == null) return null;
+        exact ??= Nodes.ToLookup(n => n.NodeId);
+        return exact[input.NodeId].FirstOrDefault(n => n.SourceId == input.SourceId);
+    }
+
     private readonly Dictionary<Guid, Node[]> expanded = new();
     private readonly List<Guid> path = [];
     public Node[] Expand(Guid? id)
@@ -25,8 +33,7 @@ public sealed class NodeSelection(Profile profile, Source[] sources)
                 "collection" => Expand(input.Id),
                 "source" when profile.SourceIds.Contains(input.Id ?? Guid.Empty) =>
                     Nodes.Where(n => n.SourceId == input.Id),
-                "node" => [Nodes.FirstOrDefault(n => n.NodeId == input.NodeId && n.SourceId == input.SourceId)
-                ?? throw new InvalidDataException($"{collection.Name} 精确节点已失效")],
+                "node" => [FindNode(input) ?? throw new InvalidDataException($"{collection.Name} 精确节点已失效")],
                 _ => throw new InvalidDataException($"{collection.Name} 来源无效")
             };
             bool Matches(string name, string? pattern) => !string.IsNullOrEmpty(pattern) &&
