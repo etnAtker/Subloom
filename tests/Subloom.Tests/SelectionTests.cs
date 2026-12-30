@@ -59,8 +59,8 @@ public class SelectionTests
             InfoOptions = new(false, new("信息", "source", false, false, true, false, false))
         };
         var result = YamlConfig.Mapping(ProfileBuilder.Build(p, [source], [rule]));
-        Assert.Equal(strategy, result["proxy-groups"][0]["type"].ToString());
-        Assert.Single(((YamlSequenceNode)result["proxy-groups"][0]["proxies"]).Children);
-        Assert.Equal("信息", result["proxy-groups"][1]["name"].ToString());
+        Assert.Equal(strategy, result["proxy-groups"][1]["type"].ToString());
+        Assert.Single(((YamlSequenceNode)result["proxy-groups"][1]["proxies"]).Children);
+        Assert.Equal("信息", result["proxy-groups"][0]["name"].ToString());
     }
 }

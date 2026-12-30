@@ -19,7 +19,7 @@ internal sealed class ProfileBuildService(SubloomDbContext db, ILogger<LibraryPr
         if (rules.Any(r => r.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
         var header = p.InfoOptions?.GenerateUserInfoHeader == true
             ? SubscriptionInfo.Aggregate(sources.Where(s => s.Remote).Select(s => s.UserInfo)) : null;
-        return (ProfileBuilder.Build(document, sources, rules, DateTimeOffset.UtcNow), inputs, header);
+        return (ProfileBuilder.Build(document, sources, rules), inputs, header);
     }
 
     internal async Task<(Profile, Source[])> ResolveSources(Guid owner, Profile p)

@@ -25,7 +25,7 @@ public static class ProfileBuilder
         return rules.ToArray();
     }
 
-    public static string Build(Profile profile, Source[] sources, Ruleset[] rulesets, DateTimeOffset? builtAt = null)
+    public static string Build(Profile profile, Source[] sources, Ruleset[] rulesets)
     {
         if (profile.SchemaVersion != 1) throw new InvalidDataException("不支持此配置版本");
         var root = Settings(profile.BaseYaml, profile.OverrideYaml);
@@ -131,11 +131,11 @@ public static class ProfileBuilder
         }
         if (rules.Count == 0 || rules.FindIndex(r => r.StartsWith("MATCH,")) != rules.Count - 1)
             throw new InvalidDataException("需要且只能有一条 MATCH，并置于末尾");
-        var proxies = new YamlSequenceNode(used.Values.Select(n => n.Data));
+        var proxies = new YamlSequenceNode();
         if (profile.InfoOptions?.Group is InfoGroup info)
         {
             var lines = SubscriptionInfo.Labels(info, sources.Where(s =>
-                s.Remote && profile.SourceIds.Contains(s.Id)).ToArray(), builtAt ?? DateTimeOffset.UnixEpoch);
+                s.Remote && profile.SourceIds.Contains(s.Id)).ToArray());
             if (lines.Count > 0 && (string.IsNullOrWhiteSpace(info.Name) || !names.Add(info.Name)))
                 throw new InvalidDataException("信息组名称为空或冲突");
             var labels = new YamlSequenceNode();
@@ -147,9 +147,10 @@ public static class ProfileBuilder
                 proxies.Add(new YamlMappingNode { { "name", Quoted(name) }, { "type", "socks5" },
                     { "server", "127.0.0.1" }, { "port", "1" } });
             }
-            if (labels.Children.Count > 0) groups.Add(new YamlMappingNode { { "name", Quoted(info.Name) },
+            if (labels.Children.Count > 0) groups.Children.Insert(0, new YamlMappingNode { { "name", Quoted(info.Name) },
                 { "type", "select" }, { "proxies", labels } });
         }
+        foreach (var node in used.Values) proxies.Add(node.Data);
         root.Add("proxies", proxies);
         root.Add("proxy-groups", groups);
         root.Add("rules", new YamlSequenceNode(rules.Select(Quoted)));

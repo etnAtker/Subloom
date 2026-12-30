@@ -4,13 +4,6 @@ import { defaultInfoGroup } from "./profileSetup";
 import AppSelect from "../../components/AppSelect.vue";
 import type { Types } from "../../api/models";
 const info = defineModel<Types["InfoOptions"]>({ required: true });
-const fields = {
-  used: "已用",
-  total: "总量",
-  remaining: "剩余",
-  expire: "到期时间",
-  days: "剩余天数",
-};
 function toggle() {
   info.value.group = info.value.group ? null : defaultInfoGroup();
 }
@@ -40,12 +33,8 @@ function toggle() {
         />
       </div>
       <div class="row">
-        <n-checkbox
-          v-for="(label, k) in fields"
-          :key="k"
-          v-model:checked="info.group[k]"
-          >{{ label }}</n-checkbox
-        >
+        <n-checkbox v-model:checked="info.group.used">流量</n-checkbox>
+        <n-checkbox v-model:checked="info.group.expire">到期日期</n-checkbox>
       </div>
     </template>
   </section>

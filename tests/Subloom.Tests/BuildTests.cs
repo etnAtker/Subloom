@@ -20,8 +20,24 @@ public class BuildTests
         };
         var yaml = YamlConfig.Mapping(ProfileBuilder.Build(profile, [source], [rules]));
         Assert.Single(((YamlSequenceNode)yaml["proxy-groups"]).Children);
-        var remote = source with { Remote = true, UserInfo = "total=1000" };
+        var remote = source with { Remote = true, UserInfo = "total=1000; upload=0; download=1" };
         Assert.Throws<InvalidDataException>(() => ProfileBuilder.Build(profile, [remote], [rules]));
+    }
+
+    [Fact]
+    public void CompactInfoComesFirstAndUsesUtcPlusEight()
+    {
+        var source = Local("HK") with { Remote = true, UserInfo = "upload=1;download=1073741823;total=322122547200;expire=57600" };
+        var rules = new Ruleset(Guid.NewGuid(), "兜底", "MATCH");
+        var group = new InfoGroup("订阅信息", "source", true, true, true, true, true);
+        var profile = SharingTests.Document(source.Id, rules.Id) with { InfoOptions = new(true, group) };
+        var yaml = YamlConfig.Mapping(ProfileBuilder.Build(profile, [source], [rules]));
+        Assert.Equal("订阅信息", yaml["proxy-groups"][0]["name"].ToString());
+        Assert.Equal("HK · 1/300 GiB", yaml["proxies"][0]["name"].ToString());
+        Assert.Equal("HK · 01/02", yaml["proxies"][1]["name"].ToString());
+        Assert.Equal("HK", yaml["proxies"][2]["name"].ToString());
+        Assert.Equal(["1/300 GiB", "01/02"], SubscriptionInfo.Labels(group with { Mode = "total" }, [source]));
+        Assert.Empty(SubscriptionInfo.Labels(group, [source with { UserInfo = "total=123" }]));
     }
 
     [Fact]

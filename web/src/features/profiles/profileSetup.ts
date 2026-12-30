@@ -3,6 +3,12 @@ import { bindRule, refTo, groupTargets } from "./order";
 type Profile = Types["Profile"];
 
 export function upgradeProfile(p: Profile, remote: Set<string>) {
+  const info = p.infoOptions?.group;
+  if (info) {
+    info.used ||= info.total || info.remaining;
+    info.expire ||= info.days;
+    info.total = info.remaining = info.days = false;
+  }
   for (const c of p.collections) {
     c.inputs = c.inputs.flatMap((m) => {
       if (!["all", "allRemote", "allLocal"].includes(m.kind)) return [m];
@@ -86,10 +92,10 @@ export function createGroups(
 export function defaultInfoGroup(): Types["InfoGroup"] {
   return {
     name: "订阅信息",
-    mode: "total",
+    mode: "source",
     used: true,
-    total: true,
-    remaining: true,
+    total: false,
+    remaining: false,
     expire: true,
     days: false,
   };

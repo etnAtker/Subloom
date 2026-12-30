@@ -29,30 +29,28 @@ public static class SubscriptionInfo
         return text.Length > 0 ? text : null;
     }
 
-    public static IReadOnlyList<string> Labels(InfoGroup group, Source[] sources, DateTimeOffset now)
+    public static IReadOnlyList<string> Labels(InfoGroup group, Source[] sources)
     {
         var lines = new List<string>();
-        string Size(decimal bytes) => (bytes / 1073741824m).ToString("0.##", CultureInfo.InvariantCulture) + " GiB";
-        void Append(string name, string? value)
+        string Size(decimal bytes) => (bytes / 1073741824m).ToString("0.##", CultureInfo.InvariantCulture);
+        void Append(string prefix, string? value)
         {
             var d = Fields(value);
-            if (d.TryGetValue("total", out var total) && group.Total) lines.Add($"{name} · 总量 {Size(total)}");
-            if (d.TryGetValue("upload", out var up) && d.TryGetValue("download", out var down))
+            // 兼容已发布版本的五个显示开关。
+            if ((group.Used || group.Total || group.Remaining) && d.TryGetValue("total", out var total)
+                && d.TryGetValue("upload", out var up) && d.TryGetValue("download", out var down))
+                lines.Add($"{prefix}{Size((decimal)up + down)}/{Size(total)} GiB");
+            if ((group.Expire || group.Days) && d.TryGetValue("expire", out var expire))
             {
-                var used = (decimal)up + down;
-                if (group.Used) lines.Add($"{name} · 已用 {Size(used)}");
-                if (group.Remaining && d.ContainsKey("total")) lines.Add($"{name} · 剩余 {Size(Math.Max(0,total-used))}");
-            }
-            if (d.TryGetValue("expire", out var expire))
-            {
-                var time = DateTimeOffset.FromUnixTimeSeconds(expire);
-                if (group.Expire) lines.Add($"{name} · 到期 {time:yyyy-MM-dd HH:mm} UTC");
-                if (group.Days) lines.Add($"{name} · 构建时剩余 {Math.Max(0, Math.Ceiling((time-now).TotalDays))} 天");
+                var date = DateTimeOffset.FromUnixTimeSeconds(expire);
+                var localDate = date > DateTimeOffset.MaxValue.AddHours(-8)
+                    ? DateTimeOffset.MinValue : date.AddHours(8);
+                lines.Add(prefix + localDate.ToString("MM/dd", CultureInfo.InvariantCulture));
             }
         }
-        if (group.Mode != "source") Append("汇总", Aggregate(sources.Select(s => s.UserInfo)));
+        if (group.Mode != "source") Append("", Aggregate(sources.Select(s => s.UserInfo)));
         if (group.Mode != "total")
-            foreach (var s in sources) Append(s.Name, s.UserInfo);
+            foreach (var s in sources) Append(s.Name + " · ", s.UserInfo);
         return lines;
     }
 }

@@ -483,6 +483,11 @@ test("单一预设、信息组默认值与空列表入口", async ({ page }) => 
   await expect(
     page.getByRole("checkbox", { name: "显示信息组" }),
   ).toBeChecked();
+  await expect(page.getByLabel("展示范围")).toContainText("按来源");
+  await expect(
+    page.getByRole("checkbox", { name: "流量", exact: true }),
+  ).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "到期日期" })).toBeChecked();
   await expect(base).toContainText("mixed-port: 7897");
   await override.fill("log-level: warning");
   await base.fill("mode: direct");

@@ -74,3 +74,27 @@ it("旧范围和中转链转换到来源与集合", () => {
   });
   expect(p.groups[0].targetCollectionIds).toBeUndefined();
 });
+
+it("保留原展示范围，合并旧版流量和到期字段", () => {
+  const p = empty();
+  p.infoOptions = {
+    generateUserInfoHeader: false,
+    group: {
+      name: "旧组",
+      mode: "both",
+      used: false,
+      total: false,
+      remaining: true,
+      expire: false,
+      days: true,
+    },
+  };
+  upgradeProfile(p, new Set());
+  expect(p.infoOptions.group).toMatchObject({
+    mode: "both",
+    used: true,
+    expire: true,
+    remaining: false,
+    days: false,
+  });
+});
