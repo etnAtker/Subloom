@@ -14,7 +14,9 @@ export const useStore = defineStore("app", () => {
     ruleStates = ref<State[]>([]),
     states = computed(() => [...sourceStates.value, ...ruleStates.value]),
     agents = ref<Agent[]>([]),
-    shared = ref<(Named & { sharedBy: string })[]>([]);
+    shared = ref<
+      (Named & { sharedBy: string; blocked: boolean; missing: boolean })[]
+    >([]);
   const session = ref<Types["Session"]>();
   const error = ref(""),
     message = ref(""),

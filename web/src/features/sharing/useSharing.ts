@@ -6,6 +6,8 @@ export type ShareItem = Named & { kind: string };
 export type Grant = ShareItem & {
   incoming: boolean;
   automatic: boolean;
+  blocked: boolean;
+  missing: boolean;
   person: string;
   userId: string;
   related: ShareItem[];
@@ -29,7 +31,7 @@ export function useSharing(load: () => Promise<void>) {
         const result = await s.api("sharing/revoke?preview=true", keys);
         if (
           !(await confirm(
-            `撤销${label}？共收回 ${result.grants} 项授权，吊销 ${result.links} 条共享链接。将清理 ${result.profiles} 份配置中的失效引用，重新发布失败的配置将取消发布。`,
+            `撤销${label}？共收回 ${result.grants} 项授权，吊销 ${result.links} 条共享链接。将清理 ${result.profiles} 份配置中的失效引用，重建失败时暂停分发。缺少依赖授权的接收者将无法下载或复制配置。`,
           ))
         )
           return;

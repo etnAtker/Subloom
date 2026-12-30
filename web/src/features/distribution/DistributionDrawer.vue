@@ -30,6 +30,8 @@ const { id, name } = defineProps<{
   id: string;
   name: string;
   shared?: boolean;
+  blocked?: boolean;
+  missing?: boolean;
 }>();
 defineEmits<{ close: [] }>();
 const s = useStore();
@@ -74,7 +76,13 @@ function client(agent: string) {
         "
       >
         <n-tab-pane name="links" :tab="'订阅链接 · ' + links.length">
+          <n-alert v-if="missing || blocked" type="warning">{{
+            missing
+              ? "缺少依赖授权，补齐后原链接可恢复下载。"
+              : "已暂停分发，构建成功后原链接可恢复下载。"
+          }}</n-alert>
           <form
+            v-if="!missing"
             class="new-link"
             @submit.prevent="s.run(create, '已创建链接', 'create-link')"
           >
@@ -111,8 +119,20 @@ function client(agent: string) {
                 <n-tag
                   size="small"
                   :bordered="false"
-                  :type="l.revoked ? 'default' : 'success'"
-                  >{{ l.revoked ? "已吊销" : "有效" }}</n-tag
+                  :type="
+                    l.revoked
+                      ? 'default'
+                      : missing || blocked
+                        ? 'warning'
+                        : 'success'
+                  "
+                  >{{
+                    l.revoked
+                      ? "已吊销"
+                      : missing || blocked
+                        ? "已暂停"
+                        : "有效"
+                  }}</n-tag
                 >
               </div>
               <div class="device-actions">

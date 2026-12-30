@@ -236,7 +236,7 @@ async function save(publish: boolean) {
           removed.length
             ? "收回自动授权 " +
               describe(removed) +
-              "。将清理失效引用，重发失败的配置会取消发布。"
+              "。将清理失效引用，重建失败的配置会暂停分发。"
             : "",
           "确认发布？",
         ].join("");
@@ -276,6 +276,7 @@ async function save(publish: boolean) {
     v-if="distributing?.id"
     :id="distributing.id"
     :name="distributing.name"
+    :blocked="distributing.blocked"
     @close="distributing = undefined"
   />
   <ProfileList
@@ -411,7 +412,7 @@ async function save(publish: boolean) {
         </p>
         <section v-if="draft.id" class="card">
           <div class="row">
-            <template v-if="saved?.currentBuildId"
+            <template v-if="saved?.publishedRevisionId"
               ><n-button
                 :loading="s.busy('profile-rebuild')"
                 @click="
@@ -425,9 +426,9 @@ async function save(publish: boolean) {
               </n-button></template
             >
             <n-button
-              v-if="saved?.currentBuildId"
+              v-if="saved?.publishedRevisionId"
               type="primary"
-              @click="distribute(draft)"
+              @click="distribute(saved)"
               >分发</n-button
             >
           </div>
@@ -437,7 +438,7 @@ async function save(publish: boolean) {
             >{{ saved.error }}</n-alert
           >
 
-          <n-collapse v-if="saved?.currentBuildId" display-directive="if"
+          <n-collapse v-if="saved?.publishedRevisionId" display-directive="if"
             ><DisclosureItem title="发布历史">
               <!-- @vue-generic {Revision} -->
               <HistoryList

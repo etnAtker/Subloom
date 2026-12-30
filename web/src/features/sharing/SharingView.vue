@@ -169,6 +169,13 @@ function remove(items: Grant[]) {
             :type="row.automatic ? 'info' : 'success'"
             >{{ row.automatic ? "自动授权" : "手动授权" }}</n-tag
           >
+          <n-tag
+            v-if="row.missing || row.blocked"
+            size="small"
+            type="warning"
+            :bordered="false"
+            >{{ row.missing ? "缺少依赖授权" : "已暂停分发" }}</n-tag
+          >
         </div>
         <small
           >{{ incoming ? "来自" : "共享给" }} {{ row.person }} ·
@@ -220,6 +227,8 @@ function remove(items: Grant[]) {
     :id="distribution.id"
     shared
     :name="distribution.name"
+    :blocked="distribution.blocked"
+    :missing="distribution.missing"
     @close="distribution = undefined"
   />
 </template>

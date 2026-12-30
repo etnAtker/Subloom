@@ -322,8 +322,8 @@ test("共享规则与接收者复制", async ({ page }) => {
   await expect(page.getByText("公开规则 副本")).toBeVisible();
 });
 test("共享配置依赖、独立链接与批量撤权", async ({ page }) => {
-  const { csrf } = await (await page.request.get("/api/auth/session")).json();
   async function create(path: string, data: unknown): Promise<string> {
+    const { csrf } = await (await page.request.get("/api/auth/session")).json();
     const response = await page.request.post("/api/" + path, {
       headers: { "X-CSRF": csrf },
       data,
@@ -411,6 +411,35 @@ test("共享配置依赖、独立链接与批量撤权", async ({ page }) => {
   await click("创建链接");
   await expect(drawer.locator(".device")).toHaveCount(1);
   await page.keyboard.press("Escape");
+  const copy = await create("profiles/" + profile + "/copy", {});
+  await create("profiles/" + copy + "/publish?version=1", {});
+  await click("退出");
+  await page.getByLabel("用户名").fill("alice");
+  await page.getByLabel("密码").fill("local-test-only");
+  await click("登录");
+  await click("共享管理");
+  await table
+    .locator("article")
+    .filter({
+      has: page.getByRole("checkbox", { name: "选择 共享兜底 reader" }),
+    })
+    .getByRole("button", { name: "撤销共享" })
+    .click();
+  await click("确认");
+  await expect(table).toContainText("缺少依赖授权");
+  await click("退出");
+  await page.getByLabel("用户名").fill("reader");
+  await page.getByLabel("密码").fill("reader-test");
+  await click("登录");
+  await expect(page.getByText("已暂停分发", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "复制为副本" })).toBeDisabled();
+  await click("订阅链接");
+  await expect(drawer.locator(".device")).toContainText("已暂停");
+  await expect(drawer.getByRole("button", { name: "创建链接" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await click("分发");
+  await expect(drawer).toContainText("已暂停分发");
+  await page.keyboard.press("Escape");
   await click("退出");
   await page.getByLabel("用户名").fill("alice");
   await page.getByLabel("密码").fill("local-test-only");
@@ -424,6 +453,11 @@ test("共享配置依赖、独立链接与批量撤权", async ({ page }) => {
   await expect(table).toHaveCount(0);
   await page.getByLabel("搜索名称").fill("");
   await expect(source).toContainText("手动授权");
+  // 暂停分发的副本仍引用手动授权的来源。先收回授权，再删除测试资源。
+  await source.getByRole("button", { name: "撤销共享" }).click();
+  await expect(page.locator(".n-dialog")).toContainText("清理 1 份配置");
+  await click("确认");
+  await expect(source).toHaveCount(0);
   const session = await (await page.request.get("/api/auth/session")).json();
   for (const path of [
     "profiles/" + profile,

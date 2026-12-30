@@ -16,7 +16,7 @@ const emit = defineEmits<{
   distribute: [item: ProfileItem];
 }>();
 async function removeProfile(item: ProfileItem) {
-  const warning = item.currentBuildId ? "所有订阅链接将立即失效。" : "";
+  const warning = item.publishedRevisionId ? "所有订阅链接将立即失效。" : "";
   if (!(await confirmAction("删除配置「" + item.name + "」？" + warning)))
     return;
   await s.api("profiles/" + item.id, undefined, "DELETE");
@@ -63,7 +63,7 @@ async function removeProfile(item: ProfileItem) {
           >编辑</n-button
         >
         <n-button
-          v-if="item.currentBuildId"
+          v-if="item.publishedRevisionId"
           size="small"
           type="primary"
           secondary
@@ -84,6 +84,8 @@ async function removeProfile(item: ProfileItem) {
     :id="shared.id"
     shared
     :name="shared.name"
+    :blocked="shared.blocked"
+    :missing="shared.missing"
     @close="shared = undefined"
   />
   <section v-if="s.shared.length" class="profile-list">
@@ -93,12 +95,20 @@ async function removeProfile(item: ProfileItem) {
         <b>{{ item.name }}</b><span class="muted"
           >来自 {{ item.sharedBy }}</span
         >
+        <n-tag
+          v-if="item.missing || item.blocked"
+          size="small"
+          type="warning"
+          :bordered="false"
+          >{{ item.missing ? "缺少依赖授权" : "已暂停分发" }}</n-tag
+        >
       </div>
       <div class="profile-tools">
         <n-button size="small" type="primary" secondary @click="shared = item"
           ><Link2 />订阅链接</n-button
         >
         <n-button
+          :disabled="item.missing"
           @click="
             s.run(async () => {
               await s.api('profiles/' + item.id + '/copy', {});

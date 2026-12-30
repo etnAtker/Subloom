@@ -1,6 +1,7 @@
 import type { components } from "./api";
 export type Types = components["schemas"];
 export type Draft = Types["Draft"] & {
+  publishedRevisionId?: string | null;
   currentBuildId?: string | null;
   error?: string;
   diagnostic?: { code: string; message: string };

@@ -405,7 +405,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndboolean"][];
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndintAndGuidAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndboolean"][];
                     };
                 };
             };
@@ -440,7 +440,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndstring"][];
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndbooleanAndbooleanAndstring"][];
                     };
                 };
             };
@@ -1964,7 +1964,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndbooleanAndProfile"][];
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndintAndGuidAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndbooleanAndProfile"][];
                     };
                 };
             };
@@ -2716,6 +2716,14 @@ export interface components {
             note: null | string;
             revoked: boolean;
         };
+        AnonymousTypeOfGuidAndstringAndbooleanAndbooleanAndstring: {
+            /** Format: uuid */
+            id: string;
+            name: null | string;
+            blocked: boolean;
+            missing: boolean;
+            sharedBy: null | string;
+        };
         AnonymousTypeOfGuidAndstringAndbooleanAndbooleanAndstringAndDateTimeAndint: {
             /** Format: uuid */
             id: string;
@@ -2743,12 +2751,14 @@ export interface components {
             userAgent: null | string;
             headers: null | string;
         };
-        AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndboolean: {
+        AnonymousTypeOfGuidAndstringAndintAndGuidAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndboolean: {
             /** Format: uuid */
             id: string;
             name: null | string;
             /** Format: int32 */
             version: number | string;
+            /** Format: uuid */
+            publishedRevisionId: null | string;
             /** Format: uuid */
             currentBuildId: null | string;
             error: null | string;
@@ -2757,12 +2767,14 @@ export interface components {
             blocked: boolean;
             unpublishedChanges: boolean;
         };
-        AnonymousTypeOfGuidAndstringAndintAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndbooleanAndProfile: {
+        AnonymousTypeOfGuidAndstringAndintAndGuidAndGuidAndstringAndDiagnosticAndbooleanAndbooleanAndbooleanAndProfile: {
             /** Format: uuid */
             id: string;
             name: null | string;
             /** Format: int32 */
             version: number | string;
+            /** Format: uuid */
+            publishedRevisionId: null | string;
             /** Format: uuid */
             currentBuildId: null | string;
             error: null | string;
