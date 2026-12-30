@@ -75,16 +75,12 @@ internal sealed class SharingService(SubloomDbContext db)
         await tx.CommitAsync();
     }
 
-    internal async Task<List<object>> SharedProfilesAsync(Guid owner)
+    internal async Task<object[]> SharedProfilesAsync(Guid owner)
     {
-        var shared = db.Shared(owner);
-        var rows = await (from p in db.Profiles join r in db.Revisions on p.PublishedRevisionId equals r.Id
-                          where shared.Contains(p.Id) select new { p.Id, p.Name, r.Document }).ToArrayAsync();
-        var visible = new List<object>();
-        foreach (var p in rows)
-            if ((await MissingForShare(p.Id, owner)).Length == 0)
-                visible.Add(new { p.Id, p.Name, document = JsonSerializer.Deserialize<Profile>(p.Document) });
-        return visible;
+        var rows = await (from p in db.SharedProfiles(owner)
+                          join r in db.Revisions on p.PublishedRevisionId equals r.Id
+                          select new { p.Id, p.Name, r.Document }).ToArrayAsync();
+        return rows.Select(p => new { p.Id, p.Name, document = JsonSerializer.Deserialize<Profile>(p.Document) }).ToArray();
     }
 
     internal async Task<Guid> CopyProfileAsync(Guid owner, Guid id)

@@ -134,7 +134,7 @@ internal sealed class ResourceService(SubloomDbContext db, ProfileBuildService b
 
     internal async Task<IEnumerable<NodeSummary>> NodesAsync(Guid owner, Guid id)
     {
-        var source = (await db.OwnedSources(owner).ToListAsync()).FirstOrDefault(s => s.Id == id);
+        var source = await db.OwnedSources(owner, [id]).SingleOrDefaultAsync();
         if (source == null) throw new EntityNotFoundException();
         if (source.Content == "") return [];
         return YamlConfig.Parse(source).Select(n => new NodeSummary(n.Name, n.NodeId, n.SourceId, n.Type));

@@ -53,8 +53,16 @@ public class SharingTests
         (await a.PostAsJsonAsync(grant, new GrantInput(bob, [src, match]))).EnsureSuccessStatusCode();
         var item = Assert.Single((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/shared"))!);
         Assert.False(item.TryGetProperty("document", out _));
+        var full = Assert.Single((await b.GetFromJsonAsync<JsonElement[]>("/api/profiles/shared"))!);
+        Assert.Equal(profile, full.GetProperty("id").GetGuid());
+        Assert.True(full.TryGetProperty("document", out _));
+        Assert.Single((await b.GetFromJsonAsync<JsonElement[]>($"/api/sources/{src}/nodes"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/profiles/{profile}")).StatusCode);
         Assert.Contains("SG", await b.GetStringAsync($"/api/resources/{src}/content"));
+        (await a.DeleteAsync($"/api/resources/{src}/grants/{bob}")).EnsureSuccessStatusCode();
+        Assert.Empty((await b.GetFromJsonAsync<JsonElement[]>("/api/profiles/shared"))!);
+        Assert.Empty((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/shared"))!);
+        (await a.PostAsJsonAsync(grant, new GrantInput(bob, [src]))).EnsureSuccessStatusCode();
         var copy = await Create(b, $"profiles/{profile}/copy", new { });
         await Create(b, $"profiles/{copy}/publish?version=1", new { });
         var link = await Create(b, $"profiles/{copy}/tokens", new TokenInput("phone"));
@@ -84,6 +92,7 @@ public class SharingTests
         var stale = await background.Profiles.SingleAsync(p => p.Id == copy);
         (await a.DeleteAsync($"/api/resources/{src}/grants/{bob}")).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/resources/{src}/content")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/sources/{src}/nodes")).StatusCode);
         stale.CurrentBuildId = Guid.NewGuid();
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => background.SaveChangesAsync());
         using var revoked = new HttpRequestMessage(HttpMethod.Get, path);

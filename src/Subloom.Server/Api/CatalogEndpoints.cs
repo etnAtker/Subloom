@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
-using Subloom.Server.Services.Resources;
 
 namespace Subloom.Server.Api;
 
@@ -52,14 +51,8 @@ internal static class CatalogEndpoints
                     unpublishedChanges = db.Revisions.Any(r => r.Id == p.PublishedRevisionId && r.Document != p.Draft)
                 }).ToArrayAsync();
         });
-        catalog.MapGet("/shared", (SubloomDbContext db, ClaimsPrincipal user, ResourceService service) =>
-        {
-            var owner = user.GetUserId();
-            var visible = service.VisibleTo(owner).Select(r => r.Id);
-            return db.Profiles.Where(p => db.Shared(owner).Contains(p.Id) && p.PublishedRevisionId != null
-                && !db.Dependencies.Any(d => d.ProfileId == p.Id && d.Published && !visible.Contains(d.ResourceId)))
-                .Select(p => new { p.Id, p.Name }).ToArrayAsync();
-        });
+        catalog.MapGet("/shared", (SubloomDbContext db, ClaimsPrincipal user) =>
+            db.SharedProfiles(user.GetUserId()).Select(p => new { p.Id, p.Name }).ToArrayAsync());
         catalog.MapGet("/resources", (bool source, SubloomDbContext db, ClaimsPrincipal user, IMemoryCache cache) =>
             db.ResourceItemsAsync(user.GetUserId(), source, null, cache));
         catalog.MapPost("/resources", (bool source, Guid[] ids, SubloomDbContext db, ClaimsPrincipal user, IMemoryCache cache) =>
