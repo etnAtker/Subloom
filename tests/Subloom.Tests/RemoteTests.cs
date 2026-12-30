@@ -320,7 +320,7 @@ public class RemoteTests
         Assert.Equal("我的 订阅", first.Content.Headers.ContentDisposition?.FileNameStar);
         Assert.Equal("6", first.Headers.GetValues("Profile-Update-Interval").Single());
         using var conditional = new HttpRequestMessage(HttpMethod.Get, url);
-        conditional.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        conditional.Headers.TryAddWithoutValidation("If-None-Match", $"\"older\", {first.Headers.ETag}");
         var notModified = await a.SendAsync(conditional);
         Assert.Equal(System.Net.HttpStatusCode.NotModified, notModified.StatusCode);
         Assert.Equal("6", notModified.Headers.GetValues("Profile-Update-Interval").Single());

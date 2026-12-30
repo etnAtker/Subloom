@@ -35,7 +35,7 @@ internal static class DistributionEndpoints
     {
         ctx.Response.Headers.CacheControl = "private, no-cache";
         var result = await service.DownloadAsync(token, ctx.Connection.RemoteIpAddress?.ToString(),
-            ctx.Request.Headers.UserAgent.ToString(), ctx.Request.Headers.IfNoneMatch);
+            ctx.Request.Headers.UserAgent.ToString(), ctx.Request.GetTypedHeaders().IfNoneMatch.Select(tag => tag.ToString()));
         if (result.ETag != null) ctx.Response.Headers.ETag = result.ETag;
         if (result.UserInfo != null) ctx.Response.Headers["Subscription-Userinfo"] = result.UserInfo;
         if (result.UpdateIntervalHours is int hours) ctx.Response.Headers["Profile-Update-Interval"] = hours.ToString();
