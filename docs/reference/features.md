@@ -47,8 +47,8 @@
 | 查看发布和构建历史、检查快照、恢复草稿、手动重建或合并自动重建 | 分发与历史、后台任务 | [版本与成品](../explanation/lifecycle.md) | [历史](../../src/Subloom.Server/Api/ProfileEndpoints.cs) · [调度](../../src/Subloom.Server/Background/UpdateScheduler.cs) · [重建](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs) |
 | 创建、显示、复制和吊销链接，查看访问记录、删除已吊销链接 | 配置列表或分发与历史 → 分发 | [设备链接](../how-to/sharing.md) | [分发抽屉](../../web/src/features/distribution/DistributionDrawer.vue) |
 | 用令牌下载成品，读取订阅名，按 ETag 检查更新 | 客户端访问 `/sub/{token}` | [响应头](api.md#订阅响应头) · [状态码](../explanation/lifecycle.md#设备请求如何判定) | [下载](../../src/Subloom.Server/Api/DistributionEndpoints.cs) |
-| 共享已发布配置、核对接收者依赖、撤销共享 | 分发 → 共享管理 | [授权](../how-to/sharing.md) | [授权表单](../../web/src/features/sharing/SharePanel.vue) |
-| 将自己或获授权的发布版浅复制为私有草稿 | 分发与历史、共享给我 | [副本](../how-to/sharing.md) | [复制](../../src/Subloom.Server/Services/Sharing/SharingService.cs) |
+| 批量共享、查看配置依赖、转为手动授权、批量撤销 | 共享管理 | [授权](../how-to/sharing.md) | [授权表单](../../web/src/features/sharing/SharePanel.vue) |
+| 为获授权的发布版创建独立链接或复制为私有草稿 | 分发与历史、共享给我 | [副本](../how-to/sharing.md) | [复制](../../src/Subloom.Server/Services/Sharing/SharingService.cs) |
 
 ## 运维与集成
 
