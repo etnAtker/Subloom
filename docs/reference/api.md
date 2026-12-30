@@ -35,7 +35,7 @@
 | `GET /api/catalog/overview` | 来源、规则和配置数量 `sources,rules,profiles`，自有配置错误 `errors` 和异常或已过更新时间的自有资源 `trouble` |
 | `GET /api/catalog/profiles` | 自有配置列表及发布状态，省略 `document` |
 | `GET /api/catalog/shared` | 依赖权限齐全的共享发布版，仅含 `id,name` |
-| `GET /api/catalog/resources?source=true` | `source` 必填，订阅源传 `true`，规则传 `false`。返回 `sources,rules,states`，未请求的类型为空数组。摘要含快照是否存在的标记 `hasContent`，规则另含有效行数 `count` 和兜底标记 `hasMatch`。仅所有者可见 `states[].settings` 中的状态、镜像和时间 |
+| `GET /api/catalog/resources?source=true` | `source` 必填，订阅源传 `true`，规则传 `false`。返回 `sources,rules,states`，未请求的类型为空数组。摘要含快照是否存在的标记 `hasContent`，规则另含非空且非注释的行数 `count` 和兜底标记 `hasMatch`（单独一行的 `MATCH`，忽略大小写及首尾空白）。仅所有者可见 `states[].settings` 中的状态、镜像和时间 |
 | `POST /api/catalog/resources?source=true` | 请求体为资源 ID 数组，仅返回其中可见且类型匹配的摘要，结构同上 |
 | `GET /api/resources/{id}/content` | 单个可见资源的纯文本正文。共享来源遵循与来源列表相同的节点提取规则 |
 | `GET /api/resources/settings?source=true` | 自有远程资源的编辑设置数组。`source` 必填，含义同上。可选 `id` 指定单条资源，仅指定时返回自定义请求头 |
@@ -53,7 +53,7 @@
 | `GET /api/sources` | 自有和共享订阅源。含 `id,name,prefix,content,remote,userInfo`。共享来源若使用含 `proxies` 的完整配置，仅返回其中的节点部分 |
 | `POST /api/sources` | 本地输入，返回来源 ID |
 | `PUT /api/sources/{id}` | 替换本地输入，返回空 |
-| `GET /api/sources/{id}/nodes` | 解析可见来源，返回 `name,nodeId,sourceId,type`。无快照时为空数组 |
+| `GET /api/sources/{id}/nodes` | 仅解析指定的可见来源，返回 `name,nodeId,sourceId,type`。无快照时返回空数组，来源不存在或不可见时返回 404 |
 | `POST /api/sources/remote` | 远程输入，返回来源 ID |
 | `PUT /api/sources/{id}/remote` | 替换远程输入，返回来源 ID |
 | `POST /api/sources/{id}/refresh` | 已启用的远程来源，202 和 `{taskId}` |
@@ -139,7 +139,7 @@
 | `Content-Disposition` | 200 | 附件名取当前已保存的配置名称，不追加扩展名。中文名称读取 UTF-8 编码的 `filename*` |
 | `Profile-Update-Interval` | 200 或 304，当前成品设置了间隔 | 正整数，单位为小时。例如 `6` 表示建议客户端每 6 小时更新一次 |
 | `Subscription-Userinfo` | 200 或 304，当前成品开启合并且有有效统计字段 | 已关联、已启用的远程来源的合并统计，详见[订阅信息](profile.md#订阅信息) |
-| `ETag` | 200 或 304 | 再次请求时可通过 `If-None-Match` 提交。仅改配置名称不会改变成品的 ETag |
+| `ETag` | 200 或 304 | 再次请求时用 `If-None-Match` 提交，保留双引号。多个值用逗号分隔，例如 `"old", "current"`。任一值与当前 ETag 完全匹配且仍允许下载时返回 304。仅改配置名称不会改变成品的 ETag |
 
 ## 任务和系统
 

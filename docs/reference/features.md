@@ -23,7 +23,7 @@
 | 写原始条件、按类型逐行简写、使用快捷条件、指定远程格式 | 规则碎片 | [输入方式](resources.md) | [表单](../../web/src/features/resources/ResourceEditor.vue) |
 | 批量创建远程资源或本地规则、解析名称、覆盖公共设置、重试失败项 | 批量添加 | [批量操作](../how-to/resources.md) | [批量表单](../../web/src/features/resources/BatchResources.vue) |
 | 选择出口、计划、时区、User-Agent 和请求头 | 远程资源 | [拉取参数](resources.md) | [远程选项](../../web/src/features/resources/RemoteOptions.vue) |
-| 单条或全部刷新、定时更新、查看识别结果、失败保留快照 | 自有远程资源、任务 | [更新原理](../explanation/lifecycle.md) | [更新服务](../../src/Subloom.Server/Services/Resources/ResourceUpdateService.cs) |
+| 单条或全部刷新、定时更新、重连补拉、查看识别结果、失败保留快照 | 自有远程资源、任务 | [更新原理](../explanation/lifecycle.md) | [更新服务](../../src/Subloom.Server/Services/Resources/ResourceUpdateService.cs) · [出口注册](../../src/Subloom.Server/Agents/AgentHub.cs) |
 | 修改出口、计划、时区、User-Agent、启用状态及规则的镜像和格式 | 批量编辑 | [批量编辑](../how-to/resources.md#批量编辑远程资源) | [批量表单](../../web/src/features/resources/BatchEdit.vue)、[保存与拉取](../../src/Subloom.Server/Services/Resources/RemoteResourceService.cs) |
 | 选择镜像、预览请求地址、批量设置或清除 | 远程规则碎片 | [镜像示例](../how-to/resources.md) | [镜像匹配](../../web/src/features/resources/mirror.ts) |
 | 检查草稿与发布引用、禁用、启用和删除 | 自有资源 → 更多操作 | [删除条件](../how-to/resources.md) | [资源接口](../../src/Subloom.Server/Api/ResourceEndpoints.cs) |
