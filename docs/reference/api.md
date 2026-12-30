@@ -112,7 +112,16 @@
 | `DELETE /api/tokens/{id}` | 永久吊销，保留记录，返回空 |
 | `DELETE /api/tokens/{id}/purge` | 仅删除已吊销记录及其访问日志，返回空 |
 | `GET /api/tokens/{id}/logs` | 按访问时间倒序。`offset` 默认 0，`limit` 默认 100，范围 1 至 100。记录含 `id,tokenId,created,ip,agent,status` |
-| `GET /sub/{token}` | 无需 Cookie，凭链接下载。返回 200、304、404 或 503，详见[分发判定](../explanation/lifecycle.md) |
+| `GET /sub/{token}` | 无需 Cookie，凭链接下载。返回 200、304、404 或 503，详见[分发判定](../explanation/lifecycle.md#设备请求如何判定) |
+
+### 订阅响应头
+
+| 响应头 | 返回条件 | 取值 |
+| --- | --- | --- |
+| `Content-Disposition` | 200 | 附件名取当前已保存的配置名称，不追加扩展名。中文名称读取 UTF-8 编码的 `filename*` |
+| `Profile-Update-Interval` | 200 或 304，当前成品设置了间隔 | 正整数，单位为小时。例如 `6` 表示建议客户端每 6 小时更新一次 |
+| `Subscription-Userinfo` | 200 或 304，当前成品开启合并且有有效统计字段 | 已关联、已启用的远程来源的合并统计，详见[订阅信息](profile.md#订阅信息) |
+| `ETag` | 200 或 304 | 再次请求时可通过 `If-None-Match` 提交。仅改配置名称不会改变成品的 ETag |
 
 ## 任务和系统
 

@@ -15,9 +15,9 @@
 | `overrideYaml` | 空字符串 | 同样要求映射，合并方式见下文 |
 | `sourceIds` | 当前可见的全部订阅源 ID | 新建时取一次，后续新增来源需另行勾选。禁用项在构建时排除 |
 | `collections` | `[]` | 节点集合，按 `inputs` 顺序展开 |
-| `groups` | 一个名为 `PROXY` 的普通 `select` 组，只有 `DIRECT` | 顺序决定成品中的代理组顺序 |
+| `groups` | 一个名为 `PROXY` 的普通 `select` 组，只有 `DIRECT` | 决定自定义代理组之间的顺序。有可展示的订阅信息时，信息组排在它们之前 |
 | `ruleBindings` | `[]` | 按数组顺序匹配，发布前补齐末尾的 `MATCH` |
-| `infoOptions` | 合并流量响应头、显示信息组均开启 | 接口省略整个对象时，两项都不生成 |
+| `infoOptions` | 客户端更新间隔留空，合并流量响应头和按来源显示信息组均开启 | 接口省略整个对象时，不生成信息组，也不下发流量和更新间隔响应头 |
 
 ## 基础 YAML 与覆写
 
@@ -108,17 +108,19 @@ dns:
 
 ## 订阅信息
 
+“客户端更新间隔（小时）”对应 `infoOptions.updateIntervalHours`，填写正整数，留空时由客户端决定。发布后通过 `Profile-Update-Interval` 下发，是否采用取决于客户端。此设置不改变服务器拉取上游的计划。
+
 `infoOptions.generateUserInfoHeader` 控制是否返回合并的 `Subscription-Userinfo`。`infoOptions.group` 为 `null` 时不显示信息组。两个开关互不依赖。关闭显示后再打开时，页面会重置信息组字段为下表初值。页面打开缺少 `infoOptions` 的文档时会补上“合并流量响应头”开启、“显示信息组”关闭的设置。
 
 | 组字段 | 默认值 | 含义 |
 | --- | --- | --- |
 | `name` | 订阅信息 | 非空且不能重名 |
-| `mode` | `total` | `total` 汇总、`source` 按来源、`both` 两者都显示 |
-| `used`、`total`、`remaining`、`expire` | 均为 `true` | 已用、总量、剩余、到期时间 |
-| `days` | `false` | 构建时剩余天数 |
+| `mode` | `source` | `total` 汇总、`source` 按来源、`both` 两者都显示 |
+| `used`、`expire` | 均为 `true` | 流量、到期日期 |
+| `total`、`remaining`、`days` | 均为 `false` | 兼容旧配置。前两项任一开启时显示流量，最后一项开启时显示到期日期 |
 
 只统计已关联且启用的远程来源。上游头按分号拆分，键名不区分大小写，同一段头内重复的有效字段取后值。`upload`、`download`、`total` 取非负 64 位整数，单位为字节，按字段求和。`expire` 接受 1 至 253,402,300,799 的 Unix 秒数，汇总取最早时间。无有效字段就省略响应头。
 
-已用为上传加下载，两项都要有值。剩余还需要总量，最低为 0。展示单位为 GiB，最多两位小数。到期时间按 UTC 显示，剩余天数在构建时向上取整，最低为 0。信息行以 `127.0.0.1:1` 的 SOCKS5 占位节点呈现，不可用于代理流量。展示行重名时会追加编号。没有可展示的行时，不输出信息组，也不占用组名。
+信息组和信息节点分别排在组列表和节点列表的开头。每个来源最多两行。上传、下载和总量齐全时显示“来源名 · 1/300 GiB”，斜线前是上传与下载之和，最多保留两位小数。有到期时间时按 UTC+8 显示“来源名 · 01/31”。汇总行省略名称和分隔符。信息行以 `127.0.0.1:1` 的 SOCKS5 占位节点呈现，不可用于代理流量。展示行重名时会追加编号。没有可展示的行时，不输出信息组，也不占用组名。
 
 依据见[表单初值](../../web/src/features/profiles/ProfileStudio.vue)、[批量创建](../../web/src/features/profiles/profileSetup.ts)、[策略参数](../../web/src/features/profiles/nodes/GroupOptions.vue)、[数据结构](../../src/Subloom.Core/Configuration.cs)、[合并](../../src/Subloom.Core/YamlConfig.cs)、[节点选择](../../src/Subloom.Core/NodeSelection.cs)、[构建](../../src/Subloom.Core/ProfileBuilder.cs)和[统计](../../src/Subloom.Core/SubscriptionInfo.cs)。

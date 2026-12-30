@@ -28,7 +28,7 @@ Server 在 `DATA_DIR` 下维护一份 SQLite 数据库，启用外键检查，�
 | `Dependencies` | `ProfileId, ResourceId, Published` | 三列组成主键。草稿和已发布引用分别记录 |
 | `Grants` | `ResourceId, UserId, Created` | 前两列组成主键，标识资源或配置对用户的授权 |
 | `Revisions` | `Id, ProfileId, Document, Created` | 发布时的编排文档 |
-| `Builds` | `Id, RevisionId, Inputs, Content, ETag, Created, UserInfo` | 成品、输入快照 ID、下游 ETag 和流量头 |
+| `Builds` | `Id, RevisionId, Inputs, Content, ETag, Created, UserInfo, UpdateIntervalHours` | 成品、输入快照 ID、下游 ETag、流量头和可选的客户端更新间隔（小时） |
 | `Links` | `Id, ProfileId, Token, Note, Revoked` | 设备链接及吊销状态 |
 | `AccessLogs` | `Id, TokenId, Created, Ip, Agent, Status` | 下载记录。`Agent` 是客户端 User-Agent |
 | `Tasks` | `Id, OwnerId, ResourceId, Trigger, Stage, Started, Ended, Error, MirrorName, Notice` | 资源更新或配置构建的任务结果及导入提示 |

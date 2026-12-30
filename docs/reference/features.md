@@ -35,16 +35,17 @@
 | 创建、命名、检查状态、编辑或删除配置 | 配置列表 | [配置操作](../how-to/profiles.md) | [配置页](../../web/src/features/profiles/ProfileStudio.vue) |
 | 勾选来源、恢复基础预设、合并和删改 YAML | 基础设置 | [覆写](profile.md) | [YAML 合并](../../src/Subloom.Core/YamlConfig.cs) |
 | 缩进、注释、格式化、撤销、定位语法错误和全屏编辑 | 节点、基础和覆写 YAML | [快捷键](../interface.md) | [编辑器](../../web/src/components/YamlEditor.vue) |
-| 合并流量头，按总量、来源或两者显示订阅信息 | 基础设置 | [信息字段](profile.md) | [统计](../../src/Subloom.Core/SubscriptionInfo.cs) |
+| 下发客户端更新间隔、合并流量头，按汇总、来源或两者显示订阅信息 | 基础设置 | [信息字段](profile.md#订阅信息) | [信息设置](../../web/src/features/profiles/InfoSettings.vue) · [统计](../../src/Subloom.Core/SubscriptionInfo.cs) |
+| 独立滚动集合和代理组列表，拖动、置顶或置底代理组、成员和规则 | 节点集合、代理组、分流规则 | [排序操作](../interface.md#选择排序和预览) | [排序按钮](../../web/src/features/profiles/OrderButtons.vue) · [拖动](../../web/src/components/SortList.vue) |
 | 组合来源、集合和精确节点，正则及协议筛选、预览匹配 | 节点集合 | [选择规则](profile.md) | [节点选择](../../src/Subloom.Core/NodeSelection.cs) |
 | 按来源补齐集合、按未关联碎片建组并指定初始成员 | 节点集合、代理组 | [批量编排](../how-to/profiles.md) | [创建逻辑](../../web/src/features/profiles/profileSetup.ts) |
 | 搜索候选项、排列组和成员、配置中转组和落地集合 | 节点集合、代理组 | [Dialer](../how-to/profiles.md) | [编排区](../../web/src/features/profiles/nodes/NodeWorkspace.vue) |
 | 手动选择、延迟测试、故障转移、负载均衡 | 代理组 → 策略 | [参数](profile.md) | [策略表单](../../web/src/features/profiles/nodes/GroupOptions.vue) |
 | 关联或新建碎片、更改目标、预览、排序、添加 MATCH | 代理组、分流规则 | [规则顺序](../how-to/profiles.md) | [规则页](../../web/src/features/profiles/ProfileRules.vue) · [绑定顺序](../../web/src/features/profiles/order.ts) |
 | 预览 YAML、保存草稿、查看诊断、发布 | 编辑页操作栏 | [发布语义](../explanation/lifecycle.md) | [发布接口](../../src/Subloom.Server/Api/ProfileEndpoints.cs) |
-| 查看发布和构建历史、检查快照、恢复草稿、手动或自动重建 | 分发与历史、后台任务 | [版本与成品](../explanation/lifecycle.md) | [历史](../../src/Subloom.Server/Api/ProfileEndpoints.cs) · [重建](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs) |
+| 查看发布和构建历史、检查快照、恢复草稿、手动重建或合并自动重建 | 分发与历史、后台任务 | [版本与成品](../explanation/lifecycle.md) | [历史](../../src/Subloom.Server/Api/ProfileEndpoints.cs) · [调度](../../src/Subloom.Server/Background/UpdateScheduler.cs) · [重建](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs) |
 | 创建、显示、复制和吊销链接，查看访问记录、删除已吊销链接 | 配置列表或分发与历史 → 分发 | [设备链接](../how-to/sharing.md) | [分发抽屉](../../web/src/features/distribution/DistributionDrawer.vue) |
-| 用令牌下载成品，按 ETag 检查更新 | 客户端访问 `/sub/{token}` | [状态码](../explanation/lifecycle.md) | [下载](../../src/Subloom.Server/Api/DistributionEndpoints.cs) |
+| 用令牌下载成品，读取订阅名，按 ETag 检查更新 | 客户端访问 `/sub/{token}` | [响应头](api.md#订阅响应头) · [状态码](../explanation/lifecycle.md#设备请求如何判定) | [下载](../../src/Subloom.Server/Api/DistributionEndpoints.cs) |
 | 共享已发布配置、核对接收者依赖、撤销共享 | 分发 → 共享管理 | [授权](../how-to/sharing.md) | [授权表单](../../web/src/features/sharing/SharePanel.vue) |
 | 将自己或获授权的发布版浅复制为私有草稿 | 分发与历史、共享给我 | [副本](../how-to/sharing.md) | [复制](../../src/Subloom.Server/Services/Sharing/SharingService.cs) |
 

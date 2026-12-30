@@ -40,7 +40,7 @@
 | 字符串、数字、日期、开关选择 | `NInput`、`NInputNumber`、`NDatePicker`、`NCheckbox`、`NRadioGroup` | 使用持久标签。数字标单位，布尔选项与相邻字段对齐 |
 | 单选或下拉菜单 | [AppSelect](../../web/src/components/AppSelect.vue)、`NSelect`、`NDropdown` | 单击即可选中。紧凑模式保留可访问名称。不要用可点击的外层标签重复触发下拉框 |
 | 操作和图标 | `NButton`、[IconButton](../../web/src/components/IconButton.vue)、Lucide 图标 | 使用动词。图标按钮提供与对象对应的名称，不能只靠鼠标悬停说明 |
-| 排序和选择 | [SortList](../../web/src/components/SortList.vue)、[MemberOrder](../../web/src/features/profiles/nodes/MemberOrder.vue)、[顺序逻辑](../../web/src/features/profiles/order.ts) | 拖动只从手柄开始，保留上移、下移、移除。首尾禁用不可执行的方向 |
+| 排序和选择 | [SortList](../../web/src/components/SortList.vue)、[OrderButtons](../../web/src/features/profiles/OrderButtons.vue)、[MemberOrder](../../web/src/features/profiles/nodes/MemberOrder.vue)、[顺序逻辑](../../web/src/features/profiles/order.ts) | 拖动只从手柄开始，保留置顶、上移、下移、置底和移除。首尾禁用不可执行的方向，规则排序保留末尾的 `MATCH` |
 | 弹窗、抽屉、折叠 | `NModal`、`NDrawer`、[DisclosureItem](../../web/src/components/DisclosureItem.vue) | 选择和预览用弹窗，持续管理用抽屉。只折叠次要内容 |
 | 内容与历史 | [ContentPreview](../../web/src/components/ContentPreview.vue)、[HistoryList](../../web/src/components/HistoryList.vue) | 复用筛选、复制、空态和分页。切换对象时清除上一对象的详情 |
 | 授权和链接 | [SharePanel](../../web/src/features/sharing/SharePanel.vue)、[DistributionDrawer](../../web/src/features/distribution/DistributionDrawer.vue) | 明确授权范围，默认隐藏完整地址，复制失败时允许手动复制 |

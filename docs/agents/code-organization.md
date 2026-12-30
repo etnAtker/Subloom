@@ -25,7 +25,8 @@
 2. 手动刷新和 [UpdateScheduler](../../src/Subloom.Server/Background/UpdateScheduler.cs) 扫描到的定时更新都交给 [UpdateCoordinator](../../src/Subloom.Server/Background/UpdateCoordinator.cs)。它按资源合并任务，协调设置变更与正在执行的请求。
 3. [ResourceUpdateService](../../src/Subloom.Server/Services/Resources/ResourceUpdateService.cs) 应用镜像和请求参数，调用 [IOutlet](../../src/Subloom.Server/Agents/IOutlet.cs)。[Outlet](../../src/Subloom.Server/Agents/Outlet.cs) 根据出口选择直连或交给 Agent。
 4. 更新服务调用 [Imports](../../src/Subloom.Core/Imports.cs) 解析响应，处理快照和任务结果。需要重建时，[DependencyService](../../src/Subloom.Server/Services/Profiles/DependencyService.cs) 根据发布引用标记受影响的配置。
-5. 调度器把待重建的配置交给 [ProfileBuildService](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs)。它解析输入，调用 [ProfileBuilder](../../src/Subloom.Core/ProfileBuilder.cs) 生成配置并处理成品。下载请求从 [DistributionEndpoints](../../src/Subloom.Server/Api/DistributionEndpoints.cs) 进入。
+5. [UpdateScheduler](../../src/Subloom.Server/Background/UpdateScheduler.cs) 按配置 ID 和 `Change` 合并待重建任务。连续 5 秒没有变化后，[ProfileBuildService](../../src/Subloom.Server/Services/Profiles/ProfileBuildService.cs) 解析输入，调用 [ProfileBuilder](../../src/Subloom.Core/ProfileBuilder.cs) 生成配置并保存成品。手动重建直接调用构建服务。
+6. [DistributionService](../../src/Subloom.Server/Services/Distribution/DistributionService.cs) 读取配置名称和当前成品。[DistributionEndpoints](../../src/Subloom.Server/Api/DistributionEndpoints.cs) 设置附件名、缓存和订阅响应头。
 
 ## 依赖与事务边界
 
