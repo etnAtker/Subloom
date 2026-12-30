@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Subloom.Contracts;
 
 namespace Subloom.Server.Services.Accounts;
 
@@ -13,7 +14,8 @@ internal sealed class AccountService(SubloomDbContext db, IPasswordHasher<Accoun
     {
         var user = userId is null ? null : await db.Users.FindAsync(userId);
         return new Session(await db.Users.AnyAsync(x => x.Admin),
-            user is null ? null : new Member(user.Id, user.Name, user.Admin, user.DisabledAt == null), csrf);
+            user is null ? null : new Member(user.Id, user.Name, user.Admin, user.DisabledAt == null), csrf,
+            user is null ? null : BuildVersion.Display);
     }
 
     internal async Task<Account?> AuthenticateAsync(Credentials input)

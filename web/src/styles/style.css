@@ -416,6 +416,17 @@ aside {
   padding-top: 14px;
   border-top: 1px solid #ffffff24;
 }
+.server-version {
+  color: #b9c6d9;
+  font-size: 12px;
+  padding: 4px 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 991px) {
+  .server-version {
+    display: none;
+  }
+}
 .tools button {
   white-space: nowrap;
   flex-shrink: 0;

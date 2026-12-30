@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Subloom.Contracts;
 using Subloom.Server.Api;
 using Subloom.Server.Background;
 using Subloom.Server.Infrastructure.Authentication;
@@ -70,7 +71,8 @@ public static class ServerSetup
             await scope.ServiceProvider.GetRequiredService<SubloomDbContext>().Database.MigrateAsync();
 
         var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Subloom.Server");
-        log.LogInformation("数据库迁移完成，数据目录 {Directory}", app.Configuration["DATA_DIR"]);
+        log.LogInformation("Server 启动，版本 {Version}，数据库迁移完成，数据目录 {Directory}",
+            BuildVersion.Informational, app.Configuration["DATA_DIR"]);
         app.UseServerPipeline(log);
         app.MapHub<AgentHub>("/hub/agent");
         app.MapAccounts();

@@ -312,6 +312,26 @@ test("共享规则与接收者复制", async ({ page }) => {
   await click("复制规则碎片");
   await expect(page.getByText("公开规则 副本")).toBeVisible();
 });
+test("侧栏展示已登录会话返回的服务端版本", async ({ page }) => {
+  const { serverVersion } = await (
+    await page.request.get("/api/auth/session")
+  ).json();
+  expect(serverVersion).toMatch(/^\d+\.\d+\.\d+/);
+  const label = page.locator("aside .server-version");
+  await expect(label).toHaveText(serverVersion);
+  for (const width of [375, 768, 992, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width >= 992) await expect(label).toBeVisible();
+    else await expect(label).toBeHidden();
+    await expect(page.locator("aside .logo")).toHaveAttribute(
+      "title",
+      serverVersion,
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+});
 test("下拉框首次选择、键盘操作和固定亮色", async ({ page }) => {
   await page.getByRole("button", { name: "订阅源", exact: true }).click();
   await actions(page)("新建订阅源");

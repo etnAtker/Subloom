@@ -2500,6 +2500,7 @@ export interface components {
             initialized: boolean;
             user: null | components["schemas"]["Member"];
             csrf: string;
+            serverVersion?: null | string;
         };
         Source: {
             /** Format: uuid */

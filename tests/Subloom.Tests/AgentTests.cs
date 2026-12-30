@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text.Json;
+using Subloom.Contracts;
 using Subloom.Server;
 using Xunit;
 
@@ -11,6 +12,14 @@ namespace Subloom.Tests;
 
 public class AgentTests
 {
+    [Theory]
+    [InlineData("1.2.3+0123456789", "1.2.3")]
+    [InlineData("1.2.3-rc.1+0123456789", "1.2.3-rc.1")]
+    [InlineData("0.0.0-dev+0123456789", "0.0.0-dev+0123456")]
+    [InlineData("0.0.0-dev", "0.0.0-dev")]
+    public void DisplaysProductVersion(string informational, string expected) =>
+        Assert.Equal(expected, BuildVersion.Format(informational));
+
     [Fact]
     public async Task RealHostsRegisterReportTlsFailureAndRotate()
     {
@@ -50,11 +59,11 @@ public class AgentTests
         {
             Launch("server");
             await Wait(async () => (await client.GetAsync("/api/auth/session")).IsSuccessStatusCode);
-            await AccountTests.SessionOf(client);
+            Assert.Null((await AccountTests.SessionOf(client)).ServerVersion);
             var login = new Credentials("admin", "temporary-pass");
             (await client.PostAsJsonAsync("/api/auth/initialize", login)).EnsureSuccessStatusCode();
             (await client.PostAsJsonAsync("/api/auth/login", login)).EnsureSuccessStatusCode();
-            await AccountTests.SessionOf(client);
+            Assert.Equal(BuildVersion.Display, (await AccountTests.SessionOf(client)).ServerVersion);
             var response = await client.PostAsJsonAsync("/api/agents", new AgentInput("家庭"));
             var agent = await response.Content.ReadFromJsonAsync<JsonElement>();
             var id = agent.GetProperty("id").GetGuid();
@@ -63,6 +72,8 @@ public class AgentTests
                 .GetProperty("online").GetBoolean();
             Launch("agent", token);
             await Wait(Online);
+            await Wait(async () => (await client.GetFromJsonAsync<JsonElement[]>("/api/agents"))![0]
+                .TryGetProperty("version", out var version) && version.GetString() == BuildVersion.Display);
             (await client.PostAsync($"/api/agents/{id}/ping", null)).EnsureSuccessStatusCode();
             var input = new RemoteInput("blocked", address.Replace("http:", "https:") + "/secret", AgentId: id, Cron: "0 0 * * *");
             var resource = await client.PostAsJsonAsync("/api/sources/remote", input);

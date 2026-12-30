@@ -92,7 +92,7 @@ async function logout() {
 <template>
   <div class="shell" :class="{ guest: !s.session?.user }">
     <aside>
-      <strong class="logo"
+      <strong class="logo" :title="s.session?.serverVersion ?? undefined"
         ><Workflow aria-hidden="true" /><span>Subloom</span></strong
       >
       <nav v-if="s.session?.user">
@@ -125,6 +125,9 @@ async function logout() {
         <button aria-label="退出" title="退出" @click="logout">
           <LogOut aria-hidden="true" /><span class="tool-label">退出</span>
         </button>
+        <small v-if="s.session.serverVersion" class="server-version">{{
+          s.session.serverVersion
+        }}</small>
       </div>
     </aside>
     <PasswordDialog v-if="s.session?.user" v-model="changeOpen" />

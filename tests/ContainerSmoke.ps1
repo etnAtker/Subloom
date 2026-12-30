@@ -18,7 +18,8 @@ try {
     $request = @{ Method = 'Post'; WebSession = $session; ContentType = 'application/json'; Headers = @{ 'X-CSRF' = $auth.csrf } }
     Invoke-RestMethod "$url/api/auth/initialize" @request -Body $credentials
     Invoke-RestMethod "$url/api/auth/login" @request -Body $credentials
-    $request.Headers['X-CSRF'] = (Invoke-RestMethod "$url/api/auth/session" -WebSession $session).csrf
+    $auth = Invoke-RestMethod "$url/api/auth/session" -WebSession $session
+    $request.Headers['X-CSRF'] = $auth.csrf
     $record = Invoke-RestMethod "$url/api/agents" @request -Body '{"name":"Container"}'
     $env:AGENT_TOKEN = $record.token
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -26,10 +27,12 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Agent 启动失败' }
     for ($i = 0; $i -lt 40; $i++) {
         $state = Invoke-RestMethod "$url/api/agents" -WebSession $session
-        if ($state[0].online) { break }
+        if ($state[0].online -and $state[0].version) { break }
         Start-Sleep -Milliseconds 250
     }
     if (!$state[0].online) { throw 'Agent 未上线' }
+    if (!$auth.serverVersion -or $state[0].version -cne $auth.serverVersion) { throw 'Server 与 Agent 版本不一致' }
+    Write-Output "Subloom $($auth.serverVersion)"
     $watch.Stop()
     if (!(Invoke-RestMethod "$url/api/agents/$($record.id)/ping" @request -Body '{}')) { throw 'Agent 无响应' }
     Write-Output "Agent 启动到上线耗时 $($watch.ElapsedMilliseconds) ms"

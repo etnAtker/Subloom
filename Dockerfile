@@ -14,6 +14,8 @@ COPY src/ src/
 ARG TARGETARCH
 RUN dotnet restore src/Subloom.Host -a "$TARGETARCH"
 COPY --from=frontend /web/dist/ web/dist/
+ARG SUBLOOM_VERSION
+ARG SourceRevisionId
 RUN dotnet publish src/Subloom.Host -c Release -a "$TARGETARCH" --self-contained false \
     -o /output --no-restore -p:SkipWebBuild=true
 COPY LICENSE THIRD-PARTY-NOTICES.txt /output/

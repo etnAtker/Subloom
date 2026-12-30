@@ -13,6 +13,7 @@ internal sealed class AgentWorker(PublicHttp http, Limits limits, ILogger<AgentW
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        logger.LogInformation("Agent 启动，版本 {Version}", BuildVersion.Informational);
         var token = Environment.GetEnvironmentVariable("AGENT_TOKEN");
         if (!Uri.TryCreate(Environment.GetEnvironmentVariable("SERVER_URL"), UriKind.Absolute, out var server) ||
             !(server.Scheme == "https" || server.Scheme == "http" && (server.IsLoopback ||
@@ -38,7 +39,7 @@ internal sealed class AgentWorker(PublicHttp http, Limits limits, ILogger<AgentW
             try
             {
                 await hub.StartAsync(closed.Token);
-                await hub.InvokeAsync("Register", new Registration(Registration.Current, typeof(AgentWorker).Assembly.GetName().Version!.ToString(),
+                await hub.InvokeAsync("Register", new Registration(Registration.Current, BuildVersion.Display,
                     limits.Capacity), closed.Token);
                 logger.LogInformation("出口已连接");
                 retry = 1;
