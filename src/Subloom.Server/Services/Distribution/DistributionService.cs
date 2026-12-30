@@ -8,7 +8,7 @@ using Subloom.Server.Services.Profiles;
 
 namespace Subloom.Server.Services.Distribution;
 
-internal record DownloadResult(int Status, string? ETag = null, string? UserInfo = null, byte[]? Content = null, string? Name = null);
+internal record DownloadResult(int Status, string? ETag = null, string? UserInfo = null, byte[]? Content = null, string? Name = null, int? UpdateIntervalHours = null);
 
 internal sealed class DistributionService(SubloomDbContext db)
 {
@@ -64,10 +64,10 @@ internal sealed class DistributionService(SubloomDbContext db)
         db.AccessLogs.Add(new Access(Guid.NewGuid(), entry.Id, DateTime.UtcNow, ip, agent, status));
         await db.SaveChangesAsync();
         if (status is not (200 or 304)) return new(status);
-        if (status == 304) return new(status, build!.ETag, build.UserInfo);
+        if (status == 304) return new(status, build!.ETag, build.UserInfo, UpdateIntervalHours: build.UpdateIntervalHours);
         using var gzip = new GZipStream(new MemoryStream(build!.Content), CompressionMode.Decompress);
         using var content = new MemoryStream();
         await gzip.CopyToAsync(content);
-        return new(status, build.ETag, build.UserInfo, content.ToArray(), entry.Name);
+        return new(status, build.ETag, build.UserInfo, content.ToArray(), entry.Name, build.UpdateIntervalHours);
     }
 }

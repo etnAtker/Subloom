@@ -20,7 +20,7 @@ public sealed class LibraryProfile
 }
 
 public record Revision(Guid Id, Guid ProfileId, string Document, DateTime Created);
-public record Build(Guid Id, Guid RevisionId, string Inputs, byte[] Content, string ETag, DateTime Created, string? UserInfo = null);
+public record Build(Guid Id, Guid RevisionId, string Inputs, byte[] Content, string ETag, DateTime Created, string? UserInfo = null, int? UpdateIntervalHours = null);
 
 [PrimaryKey(nameof(ProfileId), nameof(ResourceId), nameof(Published))]
 public record Dependency(Guid ProfileId, Guid ResourceId, bool Published);

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Subloom.Core;
 
-public record InfoOptions(bool GenerateUserInfoHeader, InfoGroup? Group);
+public record InfoOptions(bool GenerateUserInfoHeader, InfoGroup? Group, int? UpdateIntervalHours = null);
 public record InfoGroup(string Name, string Mode, bool Used, bool Total, bool Remaining, bool Expire, bool Days);
 
 public static class SubscriptionInfo

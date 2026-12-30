@@ -45,6 +45,7 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
   await click("配置");
   await click("新建配置");
   await page.getByLabel("配置名称").fill("日常");
+  await page.getByPlaceholder("由客户端决定").fill("6");
   await click("节点集合");
   await click("为所有订阅源创建节点集合");
   await expect(page.getByLabel("集合名称")).toHaveValue("本地");
@@ -95,6 +96,7 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
   await expect(page.getByLabel("配置名称")).toHaveValue(unsavedName);
   await expect(page.getByText("未保存", { exact: true })).toBeVisible();
   await page.getByLabel("配置名称").fill("日常");
+  await page.getByPlaceholder("由客户端决定").fill("6");
   await click("分发");
   await click("创建链接");
   await click("复制链接");
@@ -106,6 +108,8 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
   await more(page, "隐藏链接");
   const result = await request.get(url);
   expect(result.status()).toBe(200);
+  expect(result.headers()["profile-update-interval"]).toBe("6");
+  expect(result.headers()["content-disposition"]).not.toContain(".yaml");
   const yaml = await result.text();
   expect(yaml).toContain("HK-01");
   for (const domain of [

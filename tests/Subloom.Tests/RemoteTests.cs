@@ -270,13 +270,20 @@ public class RemoteTests
         var profile = Document(src, rule) with
         {
             InfoOptions = new(true,
-            new InfoGroup("流量", "both", true, true, true, true, true))
+            new InfoGroup("流量", "both", true, true, true, true, true), 6)
         };
-        var p = await Create(a, "profiles", new Draft(null, "Test", 0, profile));
+        var p = await Create(a, "profiles", new Draft(null, "我的 订阅", 0, profile));
         await Create(a, $"profiles/{p}/publish?version=1", new { });
         var token = await Create(a, $"profiles/{p}/tokens", new TokenInput("test"));
         var url = await a.GetStringAsync($"/api/tokens/{token}");
         var first = await a.GetAsync(url);
+        Assert.Equal("我的 订阅", first.Content.Headers.ContentDisposition?.FileNameStar);
+        Assert.Equal("6", first.Headers.GetValues("Profile-Update-Interval").Single());
+        using var conditional = new HttpRequestMessage(HttpMethod.Get, url);
+        conditional.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        var notModified = await a.SendAsync(conditional);
+        Assert.Equal(System.Net.HttpStatusCode.NotModified, notModified.StatusCode);
+        Assert.Equal("6", notModified.Headers.GetValues("Profile-Update-Interval").Single());
         Assert.Equal("download=11; total=900; upload=5", first.Headers.GetValues("Subscription-Userinfo").Single());
         Assert.Contains("流量", await first.Content.ReadAsStringAsync());
         Assert.Equal(1, requested);

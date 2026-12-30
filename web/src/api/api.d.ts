@@ -2329,6 +2329,8 @@ export interface components {
         InfoOptions: {
             generateUserInfoHeader: boolean;
             group: null | components["schemas"]["InfoGroup"];
+            /** Format: int32 */
+            updateIntervalHours?: null | number | string;
         };
         Input: {
             kind: string;

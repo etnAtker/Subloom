@@ -8,10 +8,13 @@ using Subloom.Core;
 
 namespace Subloom.Server.Services.Profiles;
 
+internal record RenderedProfile(string Yaml, string Inputs, string? Header, int? UpdateIntervalHours);
+
 internal sealed class ProfileBuildService(SubloomDbContext db, ILogger<LibraryProfile> log)
 {
-    internal async Task<(string Yaml, string Inputs, string? Header)> Render(Guid owner, Profile p)
+    internal async Task<RenderedProfile> Render(Guid owner, Profile p)
     {
+        if (p.InfoOptions?.UpdateIntervalHours is <= 0) throw new InvalidDataException("客户端更新间隔必须为正整数小时");
         var inputs = await SnapshotIds(owner, p);
         var (document, sources) = await ResolveSources(owner, p);
         if (sources.Any(s => s.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
@@ -19,7 +22,7 @@ internal sealed class ProfileBuildService(SubloomDbContext db, ILogger<LibraryPr
         if (rules.Any(r => r.Content == "")) throw new InvalidDataException("依赖尚无有效快照，请先刷新");
         var header = p.InfoOptions?.GenerateUserInfoHeader == true
             ? SubscriptionInfo.Aggregate(sources.Where(s => s.Remote).Select(s => s.UserInfo)) : null;
-        return (ProfileBuilder.Build(document, sources, rules), inputs, header);
+        return new(ProfileBuilder.Build(document, sources, rules), inputs, header, p.InfoOptions?.UpdateIntervalHours);
     }
 
     internal async Task<(Profile, Source[])> ResolveSources(Guid owner, Profile p)
@@ -87,13 +90,16 @@ internal sealed class ProfileBuildService(SubloomDbContext db, ILogger<LibraryPr
         }
     }
 
-    internal void StoreBuild(LibraryProfile p, Revision revision, (string Yaml, string Inputs, string? Header) result)
+    internal void StoreBuild(LibraryProfile p, Revision revision, RenderedProfile result)
     {
         var bytes = Encoding.UTF8.GetBytes(result.Yaml);
         using var buffer = new MemoryStream();
         using (var gzip = new GZipStream(buffer, CompressionLevel.Fastest, true)) gzip.Write(bytes);
+        var metadata = result.Yaml + "\0" + result.Header;
+        if (result.UpdateIntervalHours is int hours) metadata += "\0" + hours;
+        var etag = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(metadata)));
         var build = new Build(Guid.NewGuid(), revision.Id, result.Inputs, buffer.ToArray(),
-            "\"" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(result.Yaml + "\0" + result.Header))) + "\"", DateTime.UtcNow, result.Header);
+            $"\"{etag}\"", DateTime.UtcNow, result.Header, result.UpdateIntervalHours);
         p.Pending = false;
         p.Blocked = false;
         p.Error = null;

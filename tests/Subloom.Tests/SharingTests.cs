@@ -66,7 +66,9 @@ public class SharingTests
         (await a.PutAsJsonAsync($"/api/sources/{src}", new ResourceInput("节点", BuildTests.Local("JP").Content)))
             .EnsureSuccessStatusCode();
         Assert.Contains("JP", await b.GetStringAsync(path));
-        var etag = (await b.GetAsync(path)).Headers.ETag!;
+        var response = await b.GetAsync(path);
+        Assert.False(response.Headers.Contains("Profile-Update-Interval"));
+        var etag = response.Headers.ETag!;
         (await a.PostAsync($"/api/resources/{src}/enabled?enabled=false", null)).EnsureSuccessStatusCode();
         using var cached = new HttpRequestMessage(HttpMethod.Get, path);
         cached.Headers.IfNoneMatch.Add(etag);

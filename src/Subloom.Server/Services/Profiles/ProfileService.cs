@@ -100,7 +100,7 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         if (version != p.Version) throw new WriteConflictException();
         var document = JsonSerializer.Deserialize<Profile>(p.Draft)!;
         var started = DateTime.UtcNow;
-        (string Yaml, string Inputs, string? Header) result;
+        RenderedProfile result;
         try { result = await builder.Render(owner, document); }
         catch (Exception ex) when (InputDiagnostics.InputError(ex))
         {

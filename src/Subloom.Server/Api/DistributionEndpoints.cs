@@ -38,8 +38,9 @@ internal static class DistributionEndpoints
             ctx.Request.Headers.UserAgent.ToString(), ctx.Request.Headers.IfNoneMatch);
         if (result.ETag != null) ctx.Response.Headers.ETag = result.ETag;
         if (result.UserInfo != null) ctx.Response.Headers["Subscription-Userinfo"] = result.UserInfo;
+        if (result.UpdateIntervalHours is int hours) ctx.Response.Headers["Profile-Update-Interval"] = hours.ToString();
         if (result.Status != 200) return Results.StatusCode(result.Status);
         return Results.File(result.Content!, "application/yaml; charset=utf-8",
-            Regex.Replace(result.Name!, @"[^\p{L}\p{N}._-]", "_") + ".yaml");
+            Regex.Replace(result.Name!, @"[^\p{L}\p{N}._ -]", "_"));
     }
 }

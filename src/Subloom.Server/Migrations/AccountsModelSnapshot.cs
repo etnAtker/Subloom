@@ -144,6 +144,9 @@ namespace Subloom.Server.Migrations
                     b.Property<Guid>("RevisionId")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("UpdateIntervalHours")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("UserInfo")
                         .HasColumnType("TEXT");
 

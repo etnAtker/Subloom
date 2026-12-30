@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NCheckbox, NInput } from "naive-ui";
+import { NCheckbox, NInput, NInputNumber } from "naive-ui";
 import { defaultInfoGroup } from "./profileSetup";
 import AppSelect from "../../components/AppSelect.vue";
 import type { Types } from "../../api/models";
@@ -12,6 +12,21 @@ function toggle() {
   <section class="card">
     <h2>订阅信息</h2>
     <div class="row">
+      <label
+        >客户端更新间隔（小时）
+        <n-input-number
+          :value="
+            info.updateIntervalHours == null
+              ? null
+              : Number(info.updateIntervalHours)
+          "
+          :min="1"
+          :precision="0"
+          clearable
+          placeholder="由客户端决定"
+          @update:value="info.updateIntervalHours = $event"
+        />
+      </label>
       <n-checkbox v-model:checked="info.generateUserInfoHeader"
         >合并流量响应头</n-checkbox
       >
