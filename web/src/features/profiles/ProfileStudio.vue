@@ -26,7 +26,7 @@ import NodeWorkspace from "./nodes/NodeWorkspace.vue";
 import "./studio.css";
 import InfoSettings from "./InfoSettings.vue";
 import { dateText } from "../../utils/dateText";
-import { computed, ref, watch } from "vue";
+import { computed, onBeforeUnmount, ref, watch } from "vue";
 
 import {
   ArrowLeft,
@@ -111,6 +111,24 @@ const draft = ref<Draft>();
 const saved = computed(() => s.profiles.find((x) => x.id === draft.value?.id));
 const p = computed(() => draft.value!.document);
 const preview = ref("");
+let previewRequest: AbortController | undefined;
+onBeforeUnmount(() => previewRequest?.abort());
+async function previewYaml() {
+  previewRequest?.abort();
+  const controller = (previewRequest = new AbortController());
+  try {
+    const yaml = await s.api(
+      "profiles/preview",
+      p.value,
+      "POST",
+      undefined,
+      controller.signal,
+    );
+    if (!controller.signal.aborted) preview.value = yaml;
+  } catch (error) {
+    if (!controller.signal.aborted) throw error;
+  }
+}
 const distributing = ref<ProfileItem>();
 function distribute(item: ProfileItem) {
   s.error = "";
@@ -153,6 +171,7 @@ watch(
   draft,
   () => {
     dirty.value = JSON.stringify(draft.value) !== baseline;
+    previewRequest?.abort();
     preview.value = "";
   },
   { deep: true },
@@ -238,13 +257,7 @@ async function save(publish: boolean) {
             dirty ? "未保存" : !draft.id ? "新配置" : status(saved ?? draft)
           }}</span>
           <div class="studio-actions">
-            <n-button
-              @click="
-                s.run(async () => {
-                  preview = await s.api('profiles/preview', p);
-                })
-              "
-            >
+            <n-button @click="s.run(previewYaml)">
               <FileCode2 />预览 YAML
             </n-button>
             <n-button

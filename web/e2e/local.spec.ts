@@ -1092,6 +1092,23 @@ test("创建期间继续编辑时保留修改并保存到原条目", async ({ pa
   ).toHaveCount(1);
 });
 
+test("修改草稿时取消尚未完成的 YAML 预览", async ({ page }) => {
+  const click = actions(page);
+  await click("新建配置");
+  await click("分流规则");
+  await click("添加 MATCH");
+  await page.route("**/api/profiles/preview", async (route) => {
+    await page.getByLabel("配置名称").fill("已修改");
+    await route.continue();
+  });
+  const canceled = page.waitForEvent("requestfailed", (r) =>
+    r.url().endsWith("/profiles/preview"),
+  );
+  await click("预览 YAML");
+  await canceled;
+  await expect(page.locator(".yaml-output")).toHaveCount(0);
+});
+
 test("任务刷新只取名称和日志，筛选只取日志", async ({ page }) => {
   const click = actions(page);
   const paths: string[] = [];
