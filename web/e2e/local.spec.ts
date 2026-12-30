@@ -1063,6 +1063,35 @@ test("规则置底保留末尾 MATCH", async ({ page }) => {
   ).toBeLessThanOrEqual(375);
 });
 
+test("创建期间继续编辑时保留修改并保存到原条目", async ({ page }) => {
+  const click = actions(page);
+  await click("规则碎片");
+  await click("新建规则碎片");
+  await page.getByLabel("名称", { exact: true }).fill("延迟创建");
+  const body = page.getByLabel("匹配条件");
+  await body.fill("DOMAIN,first.example");
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/rulesets", async (route) => {
+    await pending;
+    await route.continue();
+  });
+  const started = page.waitForRequest("**/api/rulesets");
+  await click("保存并继续添加");
+  await started;
+  await body.fill("DOMAIN,second.example");
+  release();
+  await expect(page.locator(".resource-editor h2")).toContainText(
+    "编辑规则碎片未保存",
+  );
+  await expect(body).toHaveValue("DOMAIN,second.example");
+  await click("保存规则碎片");
+  await expect(page.locator(".resource-editor h2")).not.toContainText("未保存");
+  await expect(
+    page.locator(".resource-item").filter({ hasText: "延迟创建" }),
+  ).toHaveCount(1);
+});
+
 test("任务刷新只取名称和日志，筛选只取日志", async ({ page }) => {
   const click = actions(page);
   const paths: string[] = [];

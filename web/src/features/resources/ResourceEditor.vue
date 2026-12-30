@@ -33,6 +33,7 @@ defineExpose({ focus: () => nameInput.value?.focus() });
       <h2>新建{{ title }}<small v-if="dirty">未保存</small></h2>
       <AppSelect
         label="来源类型"
+        :disabled="saving"
         compact
         :model-value="remote ? '远程' : '本地'"
         :options="['本地', '远程']"

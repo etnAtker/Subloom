@@ -73,9 +73,11 @@ const nameInput = ref<InstanceType<typeof ResourceEditor>>(),
 const { refreshing, refresh } = useResourceRefresh(props.source);
 const batchSaving = ref(false);
 const saving = computed(() => batchSaving.value || s.busy(route + "-save"));
+let revision = 0;
 watch(
   [form, content, remote, simple],
   () => {
+    revision++;
     dirty.value = true;
   },
   { deep: true, flush: "sync" },
@@ -170,6 +172,7 @@ function save(again: boolean) {
   const create = !id.value;
   return s.run(
     async () => {
+      const submitted = revision;
       const text = simple.value
         ? content.value
             .split("\n")
@@ -193,12 +196,17 @@ function save(again: boolean) {
       );
 
       const key = create ? result : id.value;
-      dirty.value = false;
+      if (create) {
+        id.value = key;
+        query.value = "";
+      }
+      if (revision === submitted) dirty.value = false;
       await s.loadResources(props.source, [key]);
       if (create && remote.value) void refresh([key]);
       else if (task) void refresh([key], [task]);
+      if (revision !== submitted) return;
       if (again) {
-        query.value = "";
+        id.value = "";
         const { agentId, format, cron, zone } = form.value;
         form.value = { ...blank(), agentId, format, cron, zone };
         content.value = "";
@@ -206,14 +214,11 @@ function save(again: boolean) {
         panel.value?.scrollTo(0, 0);
         await nextTick();
         nameInput.value?.focus();
-      } else {
-        if (create) query.value = "";
-        if (remote.value) id.value = key;
-        else
-          await select(
-            list.value.find((x) => x.id === key),
-            text,
-          );
+      } else if (!remote.value) {
+        await select(
+          list.value.find((x) => x.id === key),
+          text,
+        );
       }
     },
     create ? "已创建" : "已更新",
@@ -357,7 +362,7 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
                   :options="moreOptions"
                   @select="chooseAction"
                 >
-                  <n-button quaternary aria-label="更多操作"
+                  <n-button quaternary aria-label="更多操作" :disabled="saving"
                     ><Ellipsis
                   /></n-button>
                 </n-dropdown>

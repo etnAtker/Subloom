@@ -4,6 +4,7 @@ import { computed } from "vue";
 const props = defineProps<{
   label: string;
   compact?: boolean;
+  disabled?: boolean;
   hideLabel?: boolean;
   options: (string | { label: string; value: string; disabled?: boolean })[];
 }>();
@@ -20,6 +21,7 @@ const optionsList = computed(() =>
     <NSelect
       v-model:value="model"
       :aria-label="label"
+      :disabled="disabled"
       :options="optionsList"
       :size="compact ? 'small' : 'medium'"
     />
