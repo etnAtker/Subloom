@@ -16,6 +16,7 @@
 | 直接拉取镜像、用 Docker 或 Compose 启动和更新 | [用 GHCR 镜像启动](how-to/ghcr.md) |
 | 安装 Server 或 Agent、配置反向代理、备份与恢复 | [部署与维护](operations.md) |
 | 查明更新失败、发布冲突或下载异常的原因 | [定位更新、发布和下载问题](how-to/troubleshooting.md) |
+| 核对 Server 和 Agent 的运行版本、检查升级结果 | [运行版本](operations.md#核对运行版本) · [备份与升级](operations.md#备份与升级) |
 | 在脚本里调用管理接口 | [用 PowerShell 登录和预览配置](how-to/api.md) |
 | 在本地开发、运行测试或推送标签发布版本 | [开发与发布](how-to/development.md) |
 

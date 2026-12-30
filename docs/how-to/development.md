@@ -79,6 +79,20 @@ docker build -t subloom:verify .
 
 [Dockerfile](../../Dockerfile) 支持 Linux AMD64 和 ARM64。直接执行 `docker build` 会从源码构建。CI 通过名为 `packages` 的 [BuildKit 构建上下文](https://docs.docker.com/reference/cli/docker/buildx/build/#build-context)提供 `amd64/` 或 `arm64/` 发布目录，跳过源码阶段。出现版本标签时，[打包脚本](../../.github/scripts/package.ps1)复用管理端文件生成各平台 ZIP。发布前还会在 [原生 ARM64 运行器](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)上验证 ARM64 容器。
 
+## 构建版本号
+
+[发布工作流](../../.github/workflows/ci.yml)识别版本标签后，在首次编译前将去掉 `v` 的版本写入 `SUBLOOM_VERSION`。例如标签 `v1.2.3-rc.1` 对应程序版本 `1.2.3-rc.1`。Linux x64 的发布命令使用 `--no-build`，复用测试阶段的程序集。其他平台继承同一构建变量。打包前逐个平台核对 `Subloom.Contracts.dll` 的产品版本，和标签不符时停止打包。
+
+[公共构建属性](../../Directory.Build.props)默认使用 `0.0.0-dev`。从 Git 工作区构建时，.NET SDK 会将提交哈希附加到产品版本。启动日志记录完整值，开发版界面只保留前 7 位哈希。正式版和预发布版界面保留版本号和预发布后缀，省略哈希。查看 [Server 和 Agent 的版本读取逻辑](../../src/Subloom.Contracts/BuildVersion.cs)。
+
+直接从源码构建镜像时，Docker 上下文不包含 Git 历史。需要记录提交时传入 `SourceRevisionId`，需要指定产品版本时再传入不带 `v` 的 `SUBLOOM_VERSION`。以下命令在 PowerShell 中构建开发镜像。
+
+```powershell
+docker build --build-arg SourceRevisionId=$(git rev-parse HEAD) -t subloom:dev .
+```
+
+单独改变镜像标签或在容器启动时设置变量不会修改程序版本。
+
 ## 推送版本标签
 
 Git 标签是指向特定提交的独立引用。`git tag -a` 默认给当前 `HEAD` 加附注标签，不会带上尚未提交的文件。普通的 `git push origin main` 不会默认推送新标签。
@@ -113,4 +127,4 @@ git push --atomic origin main v1.2.3
 
 在 GitHub 的 Actions 中打开对应标签的运行记录。`verify` 和 `verify-arm64` 都成功后，`publish` 先推送双架构镜像，再创建 Release 并上传四份 ZIP。发布使用仓库自动提供的 `GITHUB_TOKEN`，需要 `packages: write` 和 `contents: write`。已有同名 GHCR 包时，确认该仓库有写入权限。
 
-检查 GitHub Releases 的附件和 Packages 的镜像标签。可用 `docker buildx imagetools inspect ghcr.io/etnatker/subloom:v0.1.0-rc.1` 核对 `linux/amd64` 和 `linux/arm64`。使用方法见[部署指南](../operations.md)。
+检查 GitHub Releases 的附件和 Packages 的镜像标签。可用 `docker buildx imagetools inspect ghcr.io/etnatker/subloom:v0.1.0-rc.5` 核对 `linux/amd64` 和 `linux/arm64`。使用方法见[部署指南](../operations.md)。

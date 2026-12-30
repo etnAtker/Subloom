@@ -6,9 +6,9 @@
 | --- | --- |
 | `latest` | Compose 默认值，跟随最近一次发布，包含预发布版 |
 | `stable` | 跟随最近一次正式发布，适合只使用正式版的实例 |
-| `v0.1.0-rc.1` 等版本号 | 固定到对应版本 |
+| `v0.1.0-rc.5` 等版本号 | 固定到对应版本 |
 
-部署前核对[可用标签](https://github.com/etnAtker/Subloom/pkgs/container/subloom/versions)。如果所选标签尚不可用，将 `image` 设为已发布的具体版本，例如 `ghcr.io/etnatker/subloom:v0.1.0-rc.1`。
+部署前核对[可用标签](https://github.com/etnAtker/Subloom/pkgs/container/subloom/versions)。如果所选标签尚不可用，将 `image` 设为已发布的具体版本，例如 `ghcr.io/etnatker/subloom:v0.1.0-rc.5`。
 
 ## 用 Docker Compose 启动 Server
 
@@ -60,3 +60,4 @@ unset AGENT_TOKEN
 2. 使用 Compose 时，选择目标标签并保留数据挂载路径。在原部署目录依次执行 `docker compose pull` 和 `docker compose up -d`。跟随 `latest` 或 `stable` 时无需改写文件，运行中的容器不会自动更新。
 3. 使用 `docker run` 时，先用 `docker pull` 拉取目标镜像。成功后执行 `docker stop subloom` 和 `docker rm subloom`，再从原目录用目标镜像执行上面的 `docker run`。
 4. 登录核对配置。若部署了 Agent，在 Agent 主机设置连接变量，核对镜像标签，依次执行 `docker compose pull` 和 `docker compose up -d`，确认出口在线。
+5. [核对 Server 和 Agent 的运行版本](../operations.md#核对运行版本)。从 rc.4 升级时，参阅[订阅信息和更新间隔的变化](../operations.md#从-rc4-升级到-rc5)。

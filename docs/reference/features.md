@@ -10,6 +10,7 @@
 | --- | --- | --- | --- |
 | 初始化唯一管理员、登录、退出、普通用户改密 | 登录页、导航工具区 | [账户](../how-to/sharing.md) | [账户接口](../../src/Subloom.Server/Api/AccountEndpoints.cs) |
 | 添加普通用户、改名、重置密码、强制注销、启停 | 管理员 → 用户 | [权限](../how-to/sharing.md) | [用户表单](../../web/src/features/users/UserView.vue) |
+| 核对 Server 版本和 Agent 最近上报的版本 | 登录后侧栏、管理员 → 系统 | [运行版本](../operations.md#核对运行版本) · [构建版本号](../how-to/development.md#构建版本号) | [产品版本](../../src/Subloom.Contracts/BuildVersion.cs) · [出口注册](../../src/Subloom.Agent/AgentWorker.cs) |
 | 查看数量、打开对象列表、检查异常和离线状态 | 概览 → 刷新状态 | [界面](../interface.md) | [概览](../../web/src/features/overview/OverviewView.vue) |
 | 按对象、阶段和时间筛选，翻页查看更新和构建 | 任务，管理员可看所有任务 | [排错](../how-to/troubleshooting.md) | [任务筛选](../../web/src/features/tasks/TaskView.vue) · [记录列表](../../web/src/components/HistoryList.vue) |
 

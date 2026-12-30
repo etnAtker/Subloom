@@ -6,7 +6,7 @@
 
 ## 从 GitHub Release 启动
 
-在仓库的 Releases 页面选择与运行环境匹配的 `Subloom-<版本>-<平台>.zip`。Windows 可选 `win-x64` 和 `win-arm64`，使用 glibc 的 Linux 可选 `linux-x64` 和 `linux-arm64`。每份包都包含 Server、Agent、管理端、依赖和许可文件。安装对应架构的 ASP.NET Core 10 运行时后即可使用，无需 SDK、Node.js 或 Bun。
+在仓库的 [Releases 页面](https://github.com/etnAtker/Subloom/releases)选择与运行环境匹配的 `Subloom-<版本>-<平台>.zip`。Windows 可选 `win-x64` 和 `win-arm64`，使用 glibc 的 Linux 可选 `linux-x64` 和 `linux-arm64`。每份包都包含 Server、Agent、管理端、依赖和许可文件。安装对应架构的 ASP.NET Core 10 运行时后即可使用，无需 SDK、Node.js 或 Bun。
 
 把 ZIP 解压到空的 `dist/` 目录，在它的上级目录执行以下命令。第一条输出应包括 `Microsoft.AspNetCore.App 10.x`。
 
@@ -60,6 +60,12 @@ docker compose -p subloom-server -f deploy/server.compose.yaml logs --tail 50 se
 
 3. 通过最终域名登录，从“配置 → 分发”复制订阅链接。在另一台设备验证域名、下载结果和访问记录里的来源地址。链接的域名取自浏览器地址栏，详见[分发指南](how-to/sharing.md)。
 
+## 核对运行版本
+
+登录后在[侧栏底部](interface.md#切换页面和对象)查看 Server 版本。管理员可在“系统 → 订阅拉取出口”查看 Agent 最近上报的版本。例如使用 `v0.1.0-rc.5` 的镜像或 ZIP 时，两处应显示 `0.1.0-rc.5`。启动日志还会记录构建时可用的提交哈希。
+
+离线出口保留上次注册的版本。升级 Agent 后，等待它重新连接再核对。旧版 Agent 可能仍显示 `1.0.0.0`，无法据此判断发布标签。连接兼容性由独立的[通信协议版本](../src/Subloom.Contracts/Registration.cs)决定。
+
 ## 从另一台机器拉取
 
 管理员进入“系统 → 订阅拉取出口”，填写可辨认的名称，点“创建 Agent”。立即保管显示的令牌。每个出口使用独立凭据，令牌只显示一次。Agent 主动发起连接，无需开放入站端口或挂载数据卷。示例地址需改成 Agent 可达的 Server 地址。
@@ -98,6 +104,14 @@ $backupPath = Read-Host '外部备份目录的绝对路径'
 docker compose -p subloom-server -f deploy/server.compose.yaml cp server:/data/backups (Join-Path $backupPath 'backups')
 docker compose -p subloom-server -f deploy/server.compose.yaml cp server:/data/keys (Join-Path $backupPath 'keys')
 ```
+
+### 从 rc.4 升级到 rc.5
+
+首次启动会给 `Builds` 表添加可空的 `UpdateIntervalHours` 列。旧成品不下发客户端更新间隔，原订阅链接继续有效。若需回退，使用升级前的数据库备份和对应密钥。
+
+- **沿用原展示范围，更新信息节点格式**。在“配置 → 分发与历史”点“重新构建”。已有 YAML 成品不会在升级时自动改写。
+- **改成按来源展示或设置客户端更新间隔**。在[基础设置 → 订阅信息](how-to/profiles.md#调整客户端看到的订阅信息)调整后点“保存并发布”。新配置默认按来源展示，已有配置保留原展示范围。
+- **核对设备上的订阅名称**。下载响应不再自动追加 `.yaml`。若设备仍显示旧名称，检查[客户端设置和缓存](how-to/troubleshooting.md#设备拿不到最新配置)。
 
 ## 从备份恢复
 
