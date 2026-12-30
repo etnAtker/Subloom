@@ -34,7 +34,7 @@
 | `GET /api/catalog/objects` | 可见来源、规则和自有配置的 `id,name`，用于任务筛选和共享依赖名称 |
 | `GET /api/catalog/overview` | 来源、规则和配置数量 `sources,rules,profiles`，自有配置错误 `errors` 和异常或已过更新时间的自有资源 `trouble` |
 | `GET /api/catalog/profiles` | 自有配置列表及发布状态，省略 `document` |
-| `GET /api/catalog/shared` | 依赖权限齐全的共享发布版，含 `id,name,sharedBy` |
+| `GET /api/catalog/shared` | 仍获授权的共享发布版摘要，含 `id,name,sharedBy,blocked,missing`。`blocked` 表示配置暂停分发，`missing` 表示当前接收者缺少依赖授权 |
 | `GET /api/catalog/resources?source=true` | `source` 必填，订阅源传 `true`，规则传 `false`。返回 `sources,rules,states`，未请求的类型为空数组。摘要含快照是否存在的标记 `hasContent`，规则另含非空且非注释的行数 `count` 和兜底标记 `hasMatch`（单独一行的 `MATCH`，忽略大小写及首尾空白）。仅所有者可见 `states[].settings` 中的状态、镜像和时间 |
 | `POST /api/catalog/resources?source=true` | 请求体为资源 ID 数组，仅返回其中可见且类型匹配的摘要，结构同上 |
 | `GET /api/resources/{id}/content` | 单个可见资源的纯文本正文。共享来源遵循与来源列表相同的节点提取规则 |
@@ -94,7 +94,7 @@
 
 | 请求 | 输入与结果 |
 | --- | --- |
-| `GET /api/profiles` | 自有配置，包括 `id,name,version,document,currentBuildId,diagnostic,error,pending,blocked,unpublishedChanges` |
+| `GET /api/profiles` | 自有配置，包括 `id,name,version,document,publishedRevisionId,currentBuildId,diagnostic,error,pending,blocked,unpublishedChanges` |
 | `POST /api/profiles` | `{id,name,version,document}` 保存完整草稿。全部引用须有使用权限。新建省略 `id`，`version` 填 `0`。返回配置 ID |
 | `POST /api/profiles/nodes` | 传 Profile，不校验规则绑定。返回节点及 `matches`、`errors` 两个按集合 ID 索引的对象。`unavailableSources` 列出缺少快照、未计入预览的已启用来源 ID。节点 `bound` 表示存在 `interface-name`。可将上次响应头 `X-Nodes-Version` 作为查询参数 `nodesVersion` 传入。若响应版本相同，`nodes` 为空数组，复用上次节点，其余字段使用新响应 |
 | `POST /api/profiles/preview` | 传 Profile，返回 YAML 文本，不写入版本 |
@@ -107,7 +107,7 @@
 | `GET /api/profiles/shared` | 接收者有权访问全部依赖的共享发布版，含 `id,name,document` |
 | `DELETE /api/profiles/{id}` | 删除自有配置、关联历史、链接与配置授权，返回空 |
 
-发布触发连锁撤权时，如果当前配置也失去必要资源且重发失败，接口返回 400 和诊断码 `sharing_unpublished`。这时撤权和引用清理已经生效，当前配置已取消发布。重新读取草稿和版本号后再修改。
+是否有发布版看 `publishedRevisionId`。撤权清理后重建失败时，清理后的发布版仍在，`blocked=true` 且 `currentBuildId=null`。重建或重新发布成功后，原链接恢复分发。
 
 保存草稿、发布成功或恢复草稿后，重新读取 `version`。版本号示例中的 `1` 仅适用于当前版本恰好为 1 的配置。`diagnostic` 表示草稿问题，`error` 表示重建错误。
 
@@ -118,7 +118,7 @@
 | 请求 | 输入与结果 |
 | --- | --- |
 | `GET /api/recipients` | 除自己外的启用账户，含 `id,name` |
-| `GET /api/sharing` | 可授权项目 `owned`、收发记录 `rows`。每条记录含方向 `incoming`、自动授权标记 `automatic`、对方用户名 `person` 和关联配置或依赖 `related` |
+| `GET /api/sharing` | 可授权项目 `owned`、收发记录 `rows`。每条记录含方向 `incoming`、自动授权标记 `automatic`、对方用户名 `person`、关联配置或依赖 `related`、暂停分发标记 `blocked` 和依赖授权缺失标记 `missing` |
 | `POST /api/sharing/grant` | 提交 `{ids,userId,dependencies}`。带 `?preview=true` 和空依赖数组预览，返回 `missing,own,items`。确认时 dependencies 必须等于缺失依赖集合。直接指定的 ids 为手动授权，可将自动授权转为手动 |
 | `POST /api/sharing/promote` | 提交 `{resourceId,userId,created}`，仅将指定时间创建且仍有效的自动授权转为手动。过期时返回 409 |
 | `POST /api/sharing/revoke` | 提交 `{resourceId,userId,created,automatic}` 数组，返回收回的授权数、清理的配置数和吊销的链接数 `grants,profiles,links`。带 `?preview=true` 仅预览。提交后两个字段时校验授权时间和类型，任一不符整批返回 409 |
@@ -132,7 +132,7 @@
 | 请求 | 输入与结果 |
 | --- | --- |
 | `GET /api/profiles/{id}/tokens` | 自有或共享配置下本人创建的链接列表，含 `id,note,revoked`，不返回明文令牌 |
-| `POST /api/profiles/{id}/tokens` | `{note}`，无备注用空字符串，返回链接记录 ID。页面只在有成品时开放分发 |
+| `POST /api/profiles/{id}/tokens` | `{note}`，无备注用空字符串，返回链接记录 ID。接收者须具备全部依赖权限，暂停分发时创建的链接在恢复前返回 503 |
 | `GET /api/tokens/{id}` | 有效且自有的链接返回纯文本路径 `/sub/…` |
 | `DELETE /api/tokens/{id}` | 永久吊销，保留记录，返回空 |
 | `DELETE /api/tokens/{id}/purge` | 仅删除已吊销记录及其访问日志，返回空 |
