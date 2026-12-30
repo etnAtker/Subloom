@@ -64,7 +64,7 @@ public static class ResourceQueries
                 .Select(s => new { s.Id, s.Content }).AsAsyncEnumerable())
             {
                 var lines = snapshot.Content.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-                var value = (lines.Count(line => !line.StartsWith('#')), lines.Contains("MATCH"));
+                var value = (lines.Count(line => !line.StartsWith('#')), lines.Contains("MATCH", StringComparer.OrdinalIgnoreCase));
                 stats[snapshot.Id] = cache.Set(snapshot.Id, value, TimeSpan.FromMinutes(30));
             }
         }

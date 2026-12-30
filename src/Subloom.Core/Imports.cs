@@ -224,7 +224,7 @@ public static class Imports
         bool Cidr(string line) => IPNetwork.TryParse(line, out _);
         if (format == "auto")
         {
-            if (body.Any(x => x.Text.Contains(',') || x.Text == "MATCH")) format = "classical";
+            if (body.Any(x => x.Text.Contains(',') || x.Text.Equals("MATCH", StringComparison.OrdinalIgnoreCase))) format = "classical";
             else if (body.All(x => Cidr(x.Text))) format = "ipcidr";
             else if (body.All(x => x.Text.Contains('.') && x.Text.IndexOfAny([',', '/', ':']) < 0)) format = "domain";
             else throw new InvalidDataException("格式不确定，请手动选择");

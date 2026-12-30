@@ -7,6 +7,9 @@ namespace Subloom.Tests;
 
 public class ImportTests
 {
+    [Fact]
+    public void DetectMixedCaseMatch() => Assert.Equal(("MATCH", "classical"), Imports.Read(false, "mAtCh"));
+
     private static string Encode(string text) => Convert.ToBase64String(Encoding.UTF8.GetBytes(text)).TrimEnd('=');
     private static Node Parse(string line)
     {

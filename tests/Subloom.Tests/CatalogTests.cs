@@ -15,7 +15,7 @@ public class CatalogTests
         using var client = app.CreateClient();
         await Login(client, new("owner", "owner-test"));
         var source = await Create(client, "sources", new ResourceInput("来源", BuildTests.Local("HK").Content));
-        var rule = await Create(client, "rulesets", new ResourceInput("兜底", "# 备注\n MATCH\n"));
+        var rule = await Create(client, "rulesets", new ResourceInput("兜底", "# 备注\n mAtCh\n"));
         var document = Document(source, rule);
         var profile = await Create(client, "profiles", new Draft(null, "主配置", 0, document));
         var objects = await client.GetFromJsonAsync<JsonElement[]>("/api/catalog/objects");
