@@ -488,6 +488,13 @@ main:has(.studio) > div.row.spread:has(h1) {
   border-radius: 12px;
   padding: 0 20px;
 }
+.profile-list .shared-title {
+  padding: 16px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.profile-summary b {
+  overflow-wrap: anywhere;
+}
 .profile-entry,
 .profile-summary,
 .profile-tools {

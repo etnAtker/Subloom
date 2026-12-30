@@ -440,7 +440,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstring"][];
+                        "application/json": components["schemas"]["AnonymousTypeOfGuidAndstringAndstring"][];
                     };
                 };
             };
@@ -618,6 +618,160 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/grant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    preview?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BatchShare"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GrantSelection"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sharing/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    preview?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["GrantSelection"][];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
                 };
             };
         };
@@ -1922,6 +2076,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profiles/{id}/sharing-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicationChanges"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/profiles/{id}/publish": {
         parameters: {
             query?: never;
@@ -1942,7 +2133,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["PublishSharing"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2602,6 +2797,12 @@ export interface components {
             errors: null | components["schemas"]["AnonymousTypeOfGuidAndstringAndstring"][];
             trouble: null | components["schemas"]["AnonymousTypeOfGuidAndstringAndstring"][];
         };
+        BatchShare: {
+            ids: string[];
+            /** Format: uuid */
+            userId: string;
+            dependencies: string[];
+        };
         Binding: {
             /** Format: uuid */
             rulesetId: string;
@@ -2648,10 +2849,33 @@ export interface components {
             /** @default false */
             logout: boolean;
         };
+        GrantChange: {
+            /** Format: uuid */
+            resourceId: string;
+            /** Format: uuid */
+            userId: string;
+            resource: string;
+            person: string;
+        };
         GrantInput: {
             /** Format: uuid */
             userId: string;
             dependencies: string[];
+        };
+        GrantKey: {
+            /** Format: uuid */
+            resourceId: string;
+            /** Format: uuid */
+            userId: string;
+        };
+        GrantSelection: {
+            /** Format: uuid */
+            resourceId: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: date-time */
+            created?: null | string;
+            automatic?: null | boolean;
         };
         Group: {
             /** Format: uuid */
@@ -2726,6 +2950,14 @@ export interface components {
             groups: components["schemas"]["Group"][];
             ruleBindings: components["schemas"]["Binding"][];
             infoOptions?: null | components["schemas"]["InfoOptions"];
+        };
+        PublicationChanges: {
+            added: components["schemas"]["GrantChange"][];
+            removed: components["schemas"]["GrantChange"][];
+        };
+        PublishSharing: {
+            added: null | components["schemas"]["GrantKey"][];
+            removed: null | components["schemas"]["GrantKey"][];
         };
         RemoteInput: {
             name: string;
@@ -2888,6 +3120,9 @@ export interface components {
             remote: boolean;
             detected: null | string;
             settings: null | components["schemas"]["StatusItem"];
+            sharedBy: null | string;
+            /** Format: date-time */
+            updatedAt: null | string;
         };
         StatusItem: {
             error: null | string;

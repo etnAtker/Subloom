@@ -1,89 +1,73 @@
 <script setup lang="ts">
-import {
-  NAlert,
-  NButton,
-  NCheckboxGroup,
-  NCheckbox,
-  NEmpty,
-  NSpin,
-} from "naive-ui";
-import { useConfirm } from "../../composables/useConfirm";
+import { NAlert, NButton, NEmpty, NSpin, NSelect, NTag } from "naive-ui";
 import AppSelect from "../../components/AppSelect.vue";
-
-import { ref, computed, onMounted } from "vue";
+import { ref, computed, onMounted, watch } from "vue";
 import { useStore } from "../../stores/store";
+import type { Named } from "../../api/models";
+import { useSharing, type ShareItem } from "./useSharing";
+
 const props = defineProps<{
-  id: string;
+  id?: string;
   warning?: string;
+  items?: ShareItem[];
 }>();
-onMounted(() => s.run(load, "", "recipients-" + props.id));
-const confirmAction = useConfirm();
+const emit = defineEmits<{ saved: [] }>();
 const s = useStore();
-type Person = { name: string; id: string };
-const people = ref<Person[]>([]),
-  grants = ref<Person[]>([]);
-const dependencies = ref<Person[]>([]);
+const people = ref<Named[]>([]),
+  grants = ref<(Named & { automatic: boolean; created: string })[]>([]);
 const recipient = ref(""),
-  missing = ref<string[]>([]),
-  own = ref<string[]>([]),
-  checked = ref<string[]>([]);
-const path = computed(() => "resources/" + props.id + "/grants");
+  selected = ref<string[]>([]);
+const ids = computed(() => (props.id ? [props.id] : selected.value));
+const plan = ref<{ missing: string[]; own: string[]; items: ShareItem[] }>();
 const available = computed(() =>
   people.value.filter((u) => !grants.value.some((g) => g.id === u.id)),
 );
+const options = computed(() =>
+  (props.items ?? []).map((item) => ({
+    value: item.id,
+    label: item.kind + " · " + item.name,
+  })),
+);
+const { revoke, promote } = useSharing(load);
 async function load() {
-  [people.value, grants.value] = await Promise.all([
-    s.api("recipients"),
-    s.api(path.value),
-  ]);
   recipient.value = "";
-  missing.value = [];
-  checked.value = [];
+  people.value = await s.api("recipients");
+  if (props.id) grants.value = await s.api("resources/" + props.id + "/grants");
 }
-async function preflight() {
-  checked.value = [];
-  if (!recipient.value) {
-    missing.value = [];
-    return;
-  }
-  const user = recipient.value;
-  const result = await s.api(path.value + "/" + user);
-  if (result.missing.length)
-    dependencies.value = await s.api("catalog/objects");
-  if (user !== recipient.value) return;
-  missing.value = result.missing;
-  own.value = result.own;
-}
+onMounted(() => s.run(load, "", "share-load"));
+let version = 0;
+watch(
+  [recipient, ids],
+  () => {
+    const current = ++version;
+    plan.value = undefined;
+    if (!recipient.value || !ids.value.length) return;
+    void s.run(async () => {
+      const data = await s.api("sharing/grant?preview=true", {
+        ids: ids.value,
+        userId: recipient.value,
+        dependencies: [],
+      });
+      if (current === version) plan.value = data;
+    });
+  },
+  { flush: "sync" },
+);
 async function share() {
-  await s.api(path.value, {
+  if (!plan.value) return;
+  await s.api("sharing/grant", {
+    ids: ids.value,
     userId: recipient.value,
-    dependencies: checked.value,
+    dependencies: plan.value.missing,
   });
-  await load();
-}
-async function revoke(person: Person) {
-  const url = path.value + "/" + person.id;
-  const data = await s.api(url);
-  if (
-    !(await confirmAction(
-      "撤销 " +
-        person.name +
-        " 的授权？影响 " +
-        data.affected +
-        " 份自有配置和 " +
-        data.shared +
-        " 份共享配置。",
-    ))
-  )
-    return;
-  await s.api(url, undefined, "DELETE");
-  await load();
+  if (props.id) await load();
+  emit("saved");
 }
 </script>
 <template>
   <div class="drawer-body">
     <n-alert v-if="warning" type="warning">{{ warning }}</n-alert>
-    <n-spin v-if="s.busy('recipients-' + id)" size="small" />
+    <n-spin v-if="s.busy('share-load')" size="small" />
     <AppSelect
       v-else-if="available.length"
       v-model="recipient"
@@ -92,40 +76,106 @@ async function revoke(person: Person) {
         { value: '', label: '请选择' },
         ...available.map((u) => ({ value: u.id, label: u.name })),
       ]"
-      @update:model-value="s.run(preflight)"
     />
     <n-empty v-else-if="!grants.length" description="暂无可添加的用户" />
-    <n-checkbox-group v-model:value="checked" class="row"
-      ><n-checkbox
-        v-for="dependencyId in missing"
-        :key="dependencyId"
-        :disabled="!own.includes(dependencyId)"
-        :value="dependencyId"
-        >{{ own.includes(dependencyId) ? "同时授权" : "需由原所有者授权" }} ·
-        {{ dependencies.find((x) => x.id === dependencyId)?.name }}</n-checkbox
-      ></n-checkbox-group
-    >
-    <n-button
-      v-if="recipient"
-      type="primary"
-      style="justify-self: end"
-      :disabled="s.busy('share-' + id) || checked.length !== missing.length"
-      @click="s.run(share, '已共享', 'share-' + id)"
-    >
-      确认共享
-    </n-button>
-    <template v-if="grants.length"
+    <template v-if="items">
+      <div class="row spread">
+        <b>手动授权 · {{ selected.length }}</b>
+        <n-button
+          text
+          type="primary"
+          @click="
+            selected =
+              selected.length === items.length ? [] : items.map((x) => x.id)
+          "
+          >{{ selected.length === items.length ? "清空" : "全选" }}</n-button
+        >
+      </div>
+      <n-select
+        v-model:value="selected"
+        aria-label="共享内容"
+        multiple
+        filterable
+        clearable
+        :max-tag-count="4"
+        placeholder="搜索配置、订阅源或规则碎片"
+        :options="options"
+      />
+    </template>
+    <template v-if="plan">
+      <n-alert v-if="plan.own.length !== plan.missing.length" type="error"
+        >需由原所有者授权
+        {{ plan.missing.length - plan.own.length }} 项依赖</n-alert
+      >
+      <details
+        v-if="plan.missing.length"
+        :open="plan.own.length !== plan.missing.length"
+      >
+        <summary>随配置自动授权 {{ plan.own.length }} 项依赖</summary>
+        <div v-for="item in plan.items" :key="item.id" class="row">
+          <span class="muted">{{ item.kind }}</span>{{ item.name
+          }}<n-tag v-if="!plan.own.includes(item.id)" type="error" size="small"
+            >无权转授</n-tag
+          >
+        </div>
+      </details>
+      <n-alert v-if="!id || plan.missing.length" type="warning"
+        >接收者可读取节点凭据，复制远程规则时会保留地址和认证请求头。已复制的内容无法收回。</n-alert
+      >
+      <n-button
+        type="primary"
+        style="justify-self: end"
+        :disabled="plan.own.length !== plan.missing.length"
+        :loading="s.busy('sharing-change')"
+        @click="s.run(share, '已共享', 'sharing-change')"
+        >确认共享</n-button
+      >
+    </template>
+    <template v-if="id && grants.length"
       ><h2>已授权用户 · {{ grants.length }}</h2>
       <div v-for="u in grants" :key="u.id" class="row spread">
-        <b>{{ u.name }}</b>
+        <b>{{ u.name }}</b><n-button
+          v-if="u.automatic"
+          size="small"
+          secondary
+          @click="promote(id, u.id, u.created)"
+          >转为手动授权</n-button
+        >
         <n-button
           type="error"
           size="small"
           quaternary
-          @click="s.run(() => revoke(u))"
+          @click="
+            revoke(
+              [
+                {
+                  resourceId: id,
+                  userId: u.id,
+                  created: u.created,
+                  automatic: u.automatic,
+                },
+              ],
+              u.name + ' 的共享',
+            )
+          "
           >撤销共享</n-button
         >
       </div>
     </template>
   </div>
 </template>
+<style scoped>
+details {
+  max-height: 38vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+summary {
+  cursor: pointer;
+  color: var(--accent);
+  padding-block: 6px;
+}
+details .row {
+  padding: 5px 0;
+}
+</style>

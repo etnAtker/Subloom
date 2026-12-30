@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Users,
   Workflow,
+  Share2,
   LogOut,
   Network,
 } from "lucide-vue-next";
@@ -21,6 +22,10 @@ import LoginForm from "./features/auth/LoginForm.vue";
 const Studio = defineAsyncComponent(
   () => import("./features/profiles/ProfileStudio.vue"),
 );
+const SharingView = defineAsyncComponent(
+  () => import("./features/sharing/SharingView.vue"),
+);
+const resourceId = ref("");
 const ResourceView = defineAsyncComponent(
   () => import("./features/resources/ResourceView.vue"),
 );
@@ -46,6 +51,7 @@ const pages = [
   ["配置", SlidersHorizontal],
   ["订阅源", Network],
   ["规则碎片", Layers],
+  ["共享管理", Share2],
   ["任务", Activity],
   ["系统", Server],
   ["用户", Users],
@@ -98,9 +104,10 @@ window.addEventListener("beforeunload", (e) => {
     e.returnValue = true;
   }
 });
-async function navigate(next: string) {
+async function navigate(next: string, target = "") {
   if (tab.value !== next && (await leave())) {
     clear();
+    resourceId.value = target;
     tab.value = next;
   }
 }
@@ -185,10 +192,15 @@ async function logout() {
           <span class="muted">{{ s.session.user.name }}</span>
         </div>
         <Studio v-if="tab === '配置'" v-model:dirty="dirty" />
+        <SharingView
+          v-else-if="tab === '共享管理'"
+          @open="navigate($event.kind, $event.id)"
+        />
         <ResourceView
           v-else-if="tab === '订阅源' || tab === '规则碎片'"
           :key="'resource-' + tab"
           v-model:dirty="dirty"
+          :initial-id="resourceId"
           :source="tab === '订阅源'"
         />
         <OverviewView v-else-if="tab === '概览'" @navigate="navigate" />

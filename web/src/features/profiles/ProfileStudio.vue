@@ -5,6 +5,7 @@ import DisclosureItem from "../../components/DisclosureItem.vue";
 import IconButton from "../../components/IconButton.vue";
 import {
   NButton,
+  useMessage,
   NAlert,
   NTag,
   NTabs,
@@ -26,7 +27,7 @@ import NodeWorkspace from "./nodes/NodeWorkspace.vue";
 import "./studio.css";
 import InfoSettings from "./InfoSettings.vue";
 import { dateText } from "../../utils/dateText";
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, h, onBeforeUnmount, ref, watch } from "vue";
 
 import {
   ArrowLeft,
@@ -39,12 +40,13 @@ import {
 } from "lucide-vue-next";
 import { useStore } from "../../stores/store";
 import HistoryList from "../../components/HistoryList.vue";
-import type { Draft, ProfileItem } from "../../api/models";
+import type { Draft, ProfileItem, Types } from "../../api/models";
 import { defineAsyncComponent } from "vue";
 const YamlEditor = defineAsyncComponent(
   () => import("../../components/YamlEditor.vue"),
 );
 const confirmAction = useConfirm();
+const message = useMessage();
 const s = useStore();
 type Revision = {
   id: string;
@@ -218,11 +220,53 @@ async function save(publish: boolean) {
   markSaved();
   try {
     if (publish) {
-      await s.api("profiles/" + id + "/publish?version=" + current.version, {});
+      const path = "profiles/" + id;
+      const { added, removed }: Types["PublicationChanges"] = await s.api(
+        path + "/sharing-changes",
+      );
+      const describe = (items: Types["GrantChange"][]) =>
+        items.map((x) => x.person + " · " + x.resource).join("、");
+      if (added.length || removed.length) {
+        const text = [
+          added.length
+            ? "新增自动授权 " +
+              describe(added) +
+              "。接收者可读取节点凭据或复制规则连接参数。"
+            : "",
+          removed.length
+            ? "收回自动授权 " +
+              describe(removed) +
+              "。将清理失效引用，重发失败的配置会取消发布。"
+            : "",
+          "确认发布？",
+        ].join("");
+        if (!(await confirmAction(text))) {
+          message.info("草稿已保存，未发布");
+          return;
+        }
+      }
+      const key = ({ resourceId, userId }: Types["GrantChange"]) => ({
+        resourceId,
+        userId,
+      });
+      await s.api(path + "/publish?version=" + current.version, {
+        added: added.map(key),
+        removed: removed.map(key),
+      });
       markSaved();
+      message.success(() => h("span", { role: "status" }, "发布成功"));
     }
   } finally {
     await s.loadProfiles();
+    const latest = s.profiles.find((item) => item.id === id);
+    if (
+      publish &&
+      draft.value === current &&
+      !dirty.value &&
+      latest &&
+      latest.version !== current.version
+    )
+      await edit(id);
     historyVersion.value++;
   }
 }
@@ -269,7 +313,7 @@ async function save(publish: boolean) {
             <n-button
               type="primary"
               :loading="s.busy('profile-save')"
-              @click="s.run(() => save(true), '发布成功', 'profile-save')"
+              @click="s.run(() => save(true), '', 'profile-save')"
               >保存并发布</n-button
             >
           </div>

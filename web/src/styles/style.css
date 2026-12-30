@@ -459,6 +459,11 @@ aside {
   }
 }
 
+.n-dialog .n-dialog__content {
+  max-height: 55dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
 .n-drawer,
 .n-modal {
   overflow-wrap: anywhere;

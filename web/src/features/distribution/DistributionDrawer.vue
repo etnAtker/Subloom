@@ -26,7 +26,11 @@ import HistoryList from "../../components/HistoryList.vue";
 import { useStore } from "../../stores/store";
 import { dateText } from "../../utils/dateText";
 import { useSubscriptionLinks } from "./useSubscriptionLinks";
-const { id, name } = defineProps<{ id: string; name: string }>();
+const { id, name } = defineProps<{
+  id: string;
+  name: string;
+  shared?: boolean;
+}>();
 defineEmits<{ close: [] }>();
 const s = useStore();
 const { note, logId, visible, links, create, link, more, deleteRevoked } =
@@ -202,7 +206,7 @@ function client(agent: string) {
             </section>
           </article>
         </n-tab-pane>
-        <n-tab-pane name="share" tab="共享管理"
+        <n-tab-pane v-if="!shared" name="share" tab="共享管理"
           ><SharePanel :id="id"
         /></n-tab-pane>
       </n-tabs>

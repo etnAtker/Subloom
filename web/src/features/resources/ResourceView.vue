@@ -30,7 +30,7 @@ import ResourceEditor from "./ResourceEditor.vue";
 import { useResourceRows, type Resource } from "./resourceRows";
 import { useResourceRefresh } from "./useResourceRefresh";
 const message = useMessage();
-const props = defineProps<{ source: boolean }>();
+const props = defineProps<{ source: boolean; initialId?: string }>();
 const dirty = defineModel<boolean>("dirty", { required: true });
 const confirmAction = useConfirm();
 const s = useStore(),
@@ -130,7 +130,9 @@ function select(row?: Resource, savedContent?: string) {
     }
   });
 }
-void select(list.value[0]);
+const initial = list.value.find((x) => x.id === props.initialId);
+void select(initial ?? list.value[0]);
+if (initial) detail.value = true;
 async function switchTo(
   row?: Resource,
   mode: "edit" | "batch" | "back" = "edit",
@@ -330,6 +332,12 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
               <h2 v-if="selected.state.owned">
                 编辑{{ title }}<small v-if="dirty">未保存</small>
               </h2>
+              <div v-else class="row shared-heading">
+                <h2>{{ selected.name }}</h2>
+                <n-tag size="small" :bordered="false" type="info"
+                  >共享给我</n-tag
+                >
+              </div>
               <div class="resource-commands">
                 <n-button
                   v-if="selected.state.remote && selected.state.owned"
@@ -414,10 +422,53 @@ function chooseAction(key: "share" | "refs" | "toggle" | "delete" | "copy") {
             @save="save"
             @back="back"
           />
-          <template v-else
-            ><h2>{{ selected.name }}</h2>
-            <div><n-tag>共享给我</n-tag></div>
-          </template>
+          <dl v-else class="shared-facts">
+            <div>
+              <dt>共享者</dt>
+              <dd>{{ selected.state.sharedBy }}</dd>
+            </div>
+            <div>
+              <dt>状态</dt>
+              <dd>
+                <n-tag
+                  size="small"
+                  :bordered="false"
+                  :type="
+                    selected.state.enabled && selected.hasContent
+                      ? 'success'
+                      : 'default'
+                  "
+                  >{{
+                    !selected.state.enabled
+                      ? "已停用"
+                      : selected.hasContent
+                        ? "可用"
+                        : "暂无内容"
+                  }}</n-tag
+                >
+              </dd>
+            </div>
+            <div>
+              <dt>类型</dt>
+              <dd>{{ selected.state.remote ? "远程" : "本地" }}{{ title }}</dd>
+            </div>
+            <div v-if="selected.state.detected">
+              <dt>格式</dt>
+              <dd>{{ selected.state.detected }}</dd>
+            </div>
+            <div v-if="selected.state.updatedAt">
+              <dt>最近更新</dt>
+              <dd>{{ dateText(selected.state.updatedAt) }}</dd>
+            </div>
+            <div v-if="!source">
+              <dt>规则数量</dt>
+              <dd>{{ selected.count }}</dd>
+            </div>
+            <div v-if="source && selected.prefix">
+              <dt>节点前缀</dt>
+              <dd>{{ selected.prefix }}</dd>
+            </div>
+          </dl>
         </template>
       </section>
     </div>

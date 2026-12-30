@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 function actions(page: Page) {
   return (name: string) =>
     page
@@ -307,6 +308,11 @@ test("共享规则与接收者复制", async ({ page }) => {
   await expect(page.locator(".resource-item").first()).toContainText(
     "共享给我",
   );
+  await expect(page.locator(".shared-facts")).toContainText("alice");
+  await click("共享管理");
+  await page.getByText("共享给我的", { exact: true }).click();
+  await expect(page.locator(".share-table")).toContainText("公开规则");
+  await click("查看详情");
   await click("修改密码");
   await page.getByLabel("当前密码").fill("member-test");
   await page.getByLabel("新密码").fill("member-updated");
@@ -314,6 +320,121 @@ test("共享规则与接收者复制", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("密码已修改");
   await click("复制规则碎片");
   await expect(page.getByText("公开规则 副本")).toBeVisible();
+});
+test("共享配置依赖、独立链接与批量撤权", async ({ page }) => {
+  const { csrf } = await (await page.request.get("/api/auth/session")).json();
+  async function create(path: string, data: unknown): Promise<string> {
+    const response = await page.request.post("/api/" + path, {
+      headers: { "X-CSRF": csrf },
+      data,
+    });
+    expect(response.ok()).toBeTruthy();
+    return response.json();
+  }
+  const src = await create("sources", {
+    name: "共享节点",
+    content:
+      "- {name: S1, type: ss, server: example.org, port: 443, cipher: aes-128-gcm, password: '0012'}",
+  });
+  const rule = await create("rulesets", { name: "共享兜底", content: "MATCH" });
+  const group = randomUUID(),
+    collection = randomUUID();
+  const profile = await create("profiles", {
+    id: null,
+    name: "共享示例",
+    version: 0,
+    document: {
+      schemaVersion: 1,
+      baseYaml: "",
+      overrideYaml: "",
+      sourceIds: [src],
+      collections: [
+        { id: collection, name: "所有", inputs: [{ kind: "all" }] },
+      ],
+      groups: [
+        {
+          id: group,
+          name: "代理",
+          kind: "normal",
+          strategy: "select",
+          members: [{ kind: "collection", id: collection }],
+        },
+      ],
+      ruleBindings: [{ rulesetId: rule, target: { kind: "group", id: group } }],
+    },
+  });
+  await create("profiles/" + profile + "/publish?version=1", {});
+  const click = actions(page);
+  await click("用户");
+  await page.getByLabel("用户名").fill("reader");
+  await page.getByLabel("初始密码").fill("reader-test");
+  await click("创建用户");
+  await expect(page.getByText("reader", { exact: true })).toBeVisible();
+  await click("配置");
+  await page
+    .locator(".profile-entry")
+    .filter({ hasText: "共享示例" })
+    .first()
+    .getByRole("button", { name: "分发" })
+    .click();
+  const drawer = page.locator(".n-drawer");
+  await drawer.getByText("共享管理", { exact: true }).click();
+  await drawer.getByLabel("接收者").click();
+  await page
+    .locator(".n-base-select-option")
+    .getByText("reader", { exact: true })
+    .click();
+  await expect(drawer.getByText(/随配置自动授权/)).toBeVisible();
+  await click("确认共享");
+  await expect(drawer.getByText("撤销共享")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await click("共享管理");
+  const table = page.locator(".share-table");
+  await expect(table).toContainText("依赖此资源的配置");
+  const source = table.locator("article").filter({
+    has: page.getByRole("checkbox", { name: "选择 共享节点 reader" }),
+  });
+  await source.getByRole("button", { name: "转为手动授权" }).click();
+  await expect(source).toContainText("手动授权");
+  for (const width of [375, 768, 820, 1024, 1061, 1440]) {
+    await page.setViewportSize({ width, height: 840 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+  await click("退出");
+  await page.getByLabel("用户名").fill("reader");
+  await page.getByLabel("密码").fill("reader-test");
+  await click("登录");
+  await click("订阅链接");
+  await expect(drawer.getByText("共享管理")).toHaveCount(0);
+  await click("创建链接");
+  await expect(drawer.locator(".device")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await click("退出");
+  await page.getByLabel("用户名").fill("alice");
+  await page.getByLabel("密码").fill("local-test-only");
+  await click("登录");
+  await click("共享管理");
+  await page.getByLabel("搜索名称").fill("共享示例");
+  await table.getByText(/全选/).click();
+  await table.getByRole("button", { name: /批量撤销/ }).click();
+  await expect(page.locator(".n-dialog")).toContainText("吊销 1 条");
+  await click("确认");
+  await expect(table).toHaveCount(0);
+  await page.getByLabel("搜索名称").fill("");
+  await expect(source).toContainText("手动授权");
+  const session = await (await page.request.get("/api/auth/session")).json();
+  for (const path of [
+    "profiles/" + profile,
+    "resources/" + src,
+    "resources/" + rule,
+  ]) {
+    const result = await page.request.delete("/api/" + path, {
+      headers: { "X-CSRF": session.csrf },
+    });
+    expect(result.ok()).toBeTruthy();
+  }
 });
 test("侧栏展示已登录会话返回的服务端版本", async ({ page }) => {
   const { serverVersion } = await (
