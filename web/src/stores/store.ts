@@ -38,6 +38,7 @@ export const useStore = defineStore("app", () => {
     if (request !== generation) return;
     if (session.value?.user?.id !== current.user?.id) {
       requests.clear();
+      resourceRequests.clear();
       profiles.value = [];
       sources.value = [];
       rules.value = [];
@@ -62,22 +63,28 @@ export const useStore = defineStore("app", () => {
   const loadUsers = () => load("users", users);
   const loadAgents = () => load("agents", agents);
   const loadMirrors = () => load("mirrors", mirrors);
+  const resourceRequests = new Map<boolean, Map<string, symbol>>();
   async function loadResources(source: boolean, ids?: string[]) {
     if (ids && !ids.length) return;
     const path = "catalog/resources?source=" + source;
-    const owner = session.value?.user?.id;
-    const request = ids ? requests.get(path) : Symbol();
-    if (!ids) requests.set(path, request!);
+    // 全量请求开启新一轮加载。局部刷新只替换本轮涉及的 ID。
+    const latest =
+      (ids && resourceRequests.get(source)) ?? new Map<string, symbol>();
+    resourceRequests.set(source, latest);
+    const request = Symbol();
+    for (const id of ids ?? []) latest.set(id, request);
     const data: Types["ResourceCatalog"] = await api(path, ids);
-    if (requests.get(path) !== request || session.value?.user?.id !== owner)
-      return;
-    const selected = new Set(ids);
+    if (resourceRequests.get(source) !== latest) return;
+    const selected = (id: string) =>
+      ids ? latest.get(id) === request : !latest.has(id);
     function merge<T extends { id: string }>(current: T[], rows: T[]) {
-      if (!ids) return rows;
-      const changes = new Map(rows.map((row) => [row.id, row]));
+      if (!ids && !latest.size) return rows;
+      const changes = new Map(
+        rows.filter((row) => selected(row.id)).map((row) => [row.id, row]),
+      );
       const next: T[] = [];
       for (const row of current) {
-        if (!selected.has(row.id)) next.push(row);
+        if (!selected(row.id)) next.push(row);
         else {
           const updated = changes.get(row.id);
           if (updated) next.push(updated);
