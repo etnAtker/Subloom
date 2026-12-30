@@ -9,7 +9,8 @@ using YamlDotNet.Core;
 
 namespace Subloom.Server.Services.Resources;
 
-internal sealed class ResourceUpdateService(SubloomDbContext db, IOutlet outlet, Limits limits, ILoggerFactory logs)
+internal sealed class ResourceUpdateService(SubloomDbContext db, IOutlet outlet, AgentConnections connections,
+    Limits limits, ILoggerFactory logs)
 {
     private readonly ILogger logger = logs.CreateLogger("Subloom.Server.Updates");
 
@@ -19,6 +20,7 @@ internal sealed class ResourceUpdateService(SubloomDbContext db, IOutlet outlet,
         string stage = "拉取";
         Snapshot? candidate = null;
         string? mirrorName = null;
+        var connection = r.AgentId is Guid id ? connections.Online.GetValueOrDefault(id) : null;
         r.Error = null;
         try
         {
@@ -82,6 +84,13 @@ internal sealed class ResourceUpdateService(SubloomDbContext db, IOutlet outlet,
         if (plan == null) return;
         r.NextFetchAt = UpdateSchedule.Next(plan.Cron, plan.Zone);
         if (plan.Cron == null) r.RetryOnConnect = false;
+        // 新连接可能已在离线结果入库前完成补拉扫描。
+        if (r.RetryOnConnect && r.AgentId is Guid agent && connections.Online.TryGetValue(agent, out var live)
+            && live != connection)
+        {
+            r.NextFetchAt = DateTime.UtcNow;
+            r.RetryOnConnect = false;
+        }
         if (candidate != null)
         {
             r.LastChangedAt = candidate.Created;

@@ -13,6 +13,7 @@ using Subloom.Contracts;
 using Subloom.Transport;
 using Subloom.Core;
 using Subloom.Server;
+using Subloom.Server.Services.Resources;
 using Xunit;
 using static Subloom.Tests.SharingTests;
 
@@ -20,6 +21,45 @@ namespace Subloom.Tests;
 
 public class RemoteTests
 {
+    private sealed class ReconnectingOutlet(AgentConnections connections) : IOutlet
+    {
+        public Task<FetchResult> SendAsync(Guid? agentId, Fetch job, CancellationToken ct)
+        {
+            // 注册时还没有待补拉标记，旧连接的离线结果稍后才入库。
+            connections.Online[agentId!.Value] = new("new", 1, () => { });
+            return Task.FromResult(new FetchResult(job.RequestId, 0, [], [], 0, FetchError.Offline));
+        }
+    }
+
+    [Theory]
+    [InlineData("定时", false, true)]
+    [InlineData("定时", true, false)]
+    [InlineData("手动", false, false)]
+    public async Task ReconnectBeforeOfflineResultCommits(string trigger, bool manualOnly, bool retry)
+    {
+        await using var factory = AccountTests.Start();
+        await using var app = factory.WithWebHostBuilder(b => b.ConfigureServices(s =>
+            s.AddSingleton<IOutlet, ReconnectingOutlet>()));
+        using var client = app.CreateClient();
+        await Login(client, new("admin", "admin-test"));
+        var response = await client.PostAsJsonAsync("/api/agents", new AgentInput("出口"));
+        var agent = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var id = await Create(client, "rulesets/remote", new RemoteInput("规则", "https://example.org/",
+            AgentId: agent, Cron: "0 0 1 1 *"));
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
+        var row = (await db.Resources.FindAsync(id))!;
+        if (manualOnly)
+            (await client.PutAsJsonAsync($"/api/rulesets/{id}/remote",
+                new RemoteInput("规则", "https://example.org/", AgentId: agent))).EnsureSuccessStatusCode();
+        var service = scope.ServiceProvider.GetRequiredService<ResourceUpdateService>();
+        await service.RefreshAsync(row, Guid.NewGuid(), trigger, CancellationToken.None);
+        await db.Entry(row).ReloadAsync();
+        Assert.Equal(manualOnly, row.NextFetchAt == null);
+        Assert.Equal(retry, row.NextFetchAt <= DateTime.UtcNow);
+        Assert.False(row.RetryOnConnect);
+    }
+
     private sealed class HeldRequest : HttpMessageHandler
     {
         public readonly List<string> Paths = [];
