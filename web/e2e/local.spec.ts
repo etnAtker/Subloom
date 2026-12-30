@@ -58,6 +58,11 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
     .getByText("本地", { exact: true })
     .click();
   await click("添加");
+  const members = page.locator(".object-panel .member-row");
+  await members.last().getByRole("button", { name: "置顶成员" }).click();
+  await expect(members.first()).toContainText("本地");
+  await members.first().getByRole("button", { name: "置底成员" }).click();
+  await expect(members.last()).toContainText("本地");
   await click("分流规则");
   await click("添加 MATCH");
   await expect(page.getByRole("button", { name: "添加 MATCH" })).toBeDisabled();
@@ -96,7 +101,6 @@ test("本地节点、规则、发布与吊销", async ({ page, request }) => {
   await expect(page.getByLabel("配置名称")).toHaveValue(unsavedName);
   await expect(page.getByText("未保存", { exact: true })).toBeVisible();
   await page.getByLabel("配置名称").fill("日常");
-  await page.getByPlaceholder("由客户端决定").fill("6");
   await click("分发");
   await click("创建链接");
   await click("复制链接");
@@ -992,4 +996,46 @@ test("节点 YAML 工具栏、调高编辑区及退出全屏", async ({ page }) 
   expect((await body.boundingBox())!.height).toBe(height);
   await page.setViewportSize({ width: 320, height: 720 });
   await expect(page.locator(".editor-bar")).toHaveCSS("height", "44px");
+});
+
+test("长侧栏独立滚动，代理组置顶置底后保留选择", async ({ page }) => {
+  const click = actions(page);
+  await click("新建配置");
+  await click("代理组");
+  for (let i = 0; i < 16; i++) await click("新建代理组");
+  await page.getByLabel("组名").fill("末组");
+  const list = page.locator(".object-list .sort");
+  await expect
+    .poll(() => list.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await expect(page.getByLabel("组名")).toBeInViewport();
+  await click("置顶组");
+  await expect(list.locator("button").first()).toContainText("末组");
+  await expect(page.getByRole("button", { name: "置顶组" })).toBeDisabled();
+  await click("置底组");
+  await expect(list.locator("button").last()).toContainText("末组");
+  await expect(page.getByLabel("组名")).toHaveValue("末组");
+});
+
+test("规则置底保留末尾 MATCH", async ({ page }) => {
+  const click = actions(page);
+  await click("新建配置");
+  await click("分流规则");
+  await click("添加 MATCH");
+  for (const name of ["alpha", "beta"]) {
+    await click("新建规则碎片");
+    await page.getByLabel("碎片名称").fill(name);
+    await page.getByLabel("匹配条件").fill("DOMAIN," + name + ".example");
+    await click("创建并关联");
+  }
+  const rows = page.locator(".rule-line");
+  await rows.first().getByRole("button", { name: "置底规则" }).click();
+  await expect(rows.nth(1)).toContainText("alpha");
+  await expect(rows.last()).toContainText("MATCH");
+  await page.setViewportSize({ width: 375, height: 800 });
+  await rows.nth(1).getByRole("button", { name: "置顶规则" }).click();
+  await expect(rows.first()).toContainText("alpha");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
 });

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import IconButton from "../../../components/IconButton.vue";
 
-import { ArrowUp, ArrowDown, GripVertical, X } from "lucide-vue-next";
+import OrderButtons from "../OrderButtons.vue";
+import { GripVertical, X } from "lucide-vue-next";
 import type { Types } from "../../../api/models";
 import SortList from "../../../components/SortList.vue";
 import { move } from "../order";
@@ -29,16 +30,12 @@ defineProps<{
         >{{ kinds[m.kind] || "范围" }}</span
       ><span class="grow">{{ label(m) }}</span
       ><slot :member="m" />
-      <IconButton label="上移成员" :disabled="!i" @click="move(items, i, -1)">
-        <ArrowUp />
-      </IconButton>
-      <IconButton
-        label="下移成员"
-        :disabled="i === items.length - 1"
-        @click="move(items, i, 1)"
-      >
-        <ArrowDown />
-      </IconButton>
+      <OrderButtons
+        label="成员"
+        :index="i"
+        :last="items.length - 1"
+        @reorder="(from, to) => move(items, from, to - from)"
+      />
       <IconButton label="移除成员" @click="items.splice(i, 1)">
         <X />
       </IconButton></div

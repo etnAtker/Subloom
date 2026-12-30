@@ -2,7 +2,8 @@
 import IconButton from "../../components/IconButton.vue";
 import { NButton, NAlert, NModal, NInput } from "naive-ui";
 import { ref, computed } from "vue";
-import { Plus, ArrowUp, ArrowDown, GripVertical, X } from "lucide-vue-next";
+import OrderButtons from "./OrderButtons.vue";
+import { Plus, GripVertical, X } from "lucide-vue-next";
 import { useStore } from "../../stores/store";
 import type { Types } from "../../api/models";
 import ContentPreview from "../../components/ContentPreview.vue";
@@ -19,11 +20,19 @@ const rule = (id: string) => s.rules.find((r) => r.id === id);
 const newName = ref(""),
   newContent = ref("");
 const creating = ref(false);
-const hasMatch = computed(() =>
-  p.value.ruleBindings.some((b) =>
+const matchIndex = computed(() =>
+  p.value.ruleBindings.findIndex((b) =>
     ruleLines(rule(b.rulesetId)?.content ?? "").includes("MATCH"),
   ),
 );
+const hasMatch = computed(() => matchIndex.value >= 0);
+const lastMovable = computed(
+  () => p.value.ruleBindings.length - (hasMatch.value ? 2 : 1),
+);
+function reorder(from: number, to: number) {
+  if (from === matchIndex.value) return;
+  move(p.value.ruleBindings, from, Math.min(to, lastMovable.value) - from);
+}
 const matchShortcut = computed(() =>
   s.rules.find(
     (r) =>
@@ -113,13 +122,16 @@ function bind(id: string) {
         </div>
       </form>
     </n-modal>
-    <SortList :items="p.ruleBindings"
+    <SortList :items="p.ruleBindings" :reorder="reorder"
       ><div
         v-for="(b, i) in p.ruleBindings"
         :key="b.rulesetId"
         class="rule-line"
       >
-        <GripVertical class="drag" aria-hidden="true" /><b
+        <GripVertical
+          :class="{ drag: i !== matchIndex }"
+          aria-hidden="true"
+        /><b
           >{{ i + 1 }} ·
           {{
             s.rules.find((r) => r.id === b.rulesetId)?.name || "授权已失效"
@@ -142,20 +154,13 @@ function bind(id: string) {
             b.target = targets.find((t) => inputKey(t.value) === $event)!.value
           "
         />
-        <IconButton
-          label="上移规则"
-          :disabled="!i"
-          @click="move(p.ruleBindings, i, -1)"
-        >
-          <ArrowUp />
-        </IconButton>
-        <IconButton
-          label="下移规则"
-          :disabled="i === p.ruleBindings.length - 1"
-          @click="move(p.ruleBindings, i, 1)"
-        >
-          <ArrowDown />
-        </IconButton>
+        <OrderButtons
+          v-if="i !== matchIndex"
+          label="规则"
+          :index="i"
+          :last="lastMovable"
+          @reorder="reorder"
+        />
         <IconButton label="解除绑定" @click="p.ruleBindings.splice(i, 1)">
           <X />
         </IconButton>

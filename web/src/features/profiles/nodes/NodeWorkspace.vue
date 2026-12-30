@@ -11,16 +11,9 @@ import {
   NAlert,
 } from "naive-ui";
 import { useConfirm } from "../../../composables/useConfirm";
-import { ref, computed, defineAsyncComponent } from "vue";
-import {
-  Plus,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  GripVertical,
-  Layers,
-  Search,
-} from "lucide-vue-next";
+import OrderButtons from "../OrderButtons.vue";
+import { ref, computed, defineAsyncComponent, watch } from "vue";
+import { Plus, Trash2, GripVertical, Layers, Search } from "lucide-vue-next";
 
 import { useStore } from "../../../stores/store";
 import type { Types } from "../../../api/models";
@@ -163,7 +156,23 @@ async function remove() {
       p.value.collections.splice(p.value.collections.indexOf(c.value), 1);
   } else await removeGroup(p.value.groups.findIndex((x) => x.id === item.id));
 }
+const sidebar = ref<HTMLElement>();
+watch(
+  () => rows.value.indexOf(active.value),
+  () => {
+    const list = sidebar.value?.querySelector(".sort");
+    const row = list?.querySelector("[aria-current]");
+    if (!list || !row) return;
+    const bounds = list.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+    else if (item.bottom > bounds.bottom)
+      list.scrollTop += item.bottom - bounds.bottom;
+  },
+  { flush: "post" },
+);
 function reorder(from: number, to: number) {
+  selected.value[props.section] = active.value.id;
   move(p.value.groups, from, to - from);
 }
 const sources = computed(() => missingSources(p.value, s.sources));
@@ -226,7 +235,7 @@ function insert(inputs: Types["Input"][]) {
 </script>
 <template>
   <div class="workspace">
-    <div class="object-list">
+    <div ref="sidebar" class="object-list">
       <div class="object-heading">
         <h2>{{ section }}</h2>
         <IconButton :label="'新建' + section" @click="add">
@@ -244,7 +253,7 @@ function insert(inputs: Types["Input"][]) {
           isCollection ? "为所有订阅源创建节点集合" : "为所有规则碎片创建代理组"
         }}
       </n-button>
-      <SortList :items="rows">
+      <SortList :items="rows" :reorder="isCollection ? undefined : reorder">
         <button
           v-for="r in rows"
           :key="r.id"
@@ -277,22 +286,13 @@ function insert(inputs: Types["Input"][]) {
           :options="strategies"
         />
         <div class="icon-tools">
-          <template v-if="g && groups.length > 1">
-            <IconButton
-              label="上移组"
-              :disabled="groups.indexOf(g) === 0"
-              @click="reorder(groups.indexOf(g), groups.indexOf(g) - 1)"
-            >
-              <ArrowUp />
-            </IconButton>
-            <IconButton
-              label="下移组"
-              :disabled="groups.indexOf(g) === groups.length - 1"
-              @click="reorder(groups.indexOf(g), groups.indexOf(g) + 1)"
-            >
-              <ArrowDown />
-            </IconButton>
-          </template>
+          <OrderButtons
+            v-if="g && groups.length > 1"
+            label="组"
+            :index="groups.indexOf(g)"
+            :last="groups.length - 1"
+            @reorder="reorder"
+          />
           <IconButton :label="'移除' + section" class="remove" @click="remove">
             <Trash2 />
           </IconButton>
