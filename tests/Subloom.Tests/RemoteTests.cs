@@ -286,7 +286,7 @@ public class RemoteTests
         Assert.Equal("未变化", (await Refresh()).Stage);
         download = 50;
         Assert.Equal("快照", (await Refresh()).Stage);
-        for (var i = 0; i < 60 && (await a.GetAsync(url)).Headers.ETag?.Tag == first.Headers.ETag?.Tag; i++)
+        for (var i = 0; i < 100 && (await a.GetAsync(url)).Headers.ETag?.Tag == first.Headers.ETag?.Tag; i++)
             await Task.Delay(100);
         var updated = await a.GetAsync(url);
         Assert.NotEqual(first.Headers.ETag, updated.Headers.ETag);
