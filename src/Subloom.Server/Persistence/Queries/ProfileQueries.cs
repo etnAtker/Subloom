@@ -6,11 +6,18 @@ internal record ProfileSummary(LibraryProfile Profile, bool UnpublishedChanges);
 
 internal static class ProfileQueries
 {
-    internal static IQueryable<LibraryProfile> SharedProfiles(this SubloomDbContext db, Guid owner)
+    internal static IQueryable<Grant> MissingProfileGrants(this SubloomDbContext db) =>
+        db.Grants.Where(g => db.Dependencies.Any(d => d.ProfileId == g.ResourceId && d.Published &&
+            !db.Resources.Any(r => r.Id == d.ResourceId && (r.OwnerId == g.UserId ||
+                db.Grants.Any(a => a.UserId == g.UserId && a.ResourceId == r.Id)))));
+
+    internal static IQueryable<LibraryProfile> GrantedProfiles(this SubloomDbContext db, Guid user) =>
+        db.Profiles.Where(p => p.PublishedRevisionId != null && db.Shared(user).Contains(p.Id));
+
+    internal static IQueryable<LibraryProfile> SharedProfiles(this SubloomDbContext db, Guid user)
     {
-        var visible = db.VisibleResources(owner).Select(r => r.Id);
-        return db.Profiles.Where(p => db.Shared(owner).Contains(p.Id) && p.PublishedRevisionId != null
-            && !db.Dependencies.Any(d => d.ProfileId == p.Id && d.Published && !visible.Contains(d.ResourceId)));
+        var missing = db.MissingProfileGrants().Where(g => g.UserId == user).Select(g => g.ResourceId);
+        return db.GrantedProfiles(user).Where(p => !missing.Contains(p.Id));
     }
 
     internal static Task<ProfileSummary[]> ListProfilesAsync(this SubloomDbContext db, Guid owner) =>

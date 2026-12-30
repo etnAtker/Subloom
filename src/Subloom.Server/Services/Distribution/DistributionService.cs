@@ -61,10 +61,17 @@ internal sealed class DistributionService(SubloomDbContext db)
                            select new { t.Id, t.Revoked, t.UserId, t.ProfileId, p.CurrentBuildId, p.Name, p.OwnerId, p.Blocked, u.DisabledAt }).SingleOrDefaultAsync();
         if (entry == null) return new(404);
         var allowed = !entry.Revoked && entry.DisabledAt == null;
+        var missing = false;
         if (allowed && entry.UserId is Guid recipient)
-            allowed = await db.Users.AnyAsync(u => u.Id == recipient && u.DisabledAt == null)
-                && await db.SharedProfiles(recipient).AnyAsync(p => p.Id == entry.ProfileId);
-        var build = allowed && entry.CurrentBuildId != null ? await db.Builds.FindAsync(entry.CurrentBuildId) : null;
+        {
+            var unavailable = db.MissingProfileGrants().Where(g => g.UserId == recipient).Select(g => g.ResourceId);
+            var grant = await db.GrantedProfiles(recipient).Where(p => p.Id == entry.ProfileId &&
+                db.Users.Any(u => u.Id == recipient && u.DisabledAt == null))
+                .Select(p => new { Missing = unavailable.Contains(p.Id) }).SingleOrDefaultAsync();
+            allowed = grant != null;
+            missing = grant?.Missing == true;
+        }
+        var build = allowed && !missing && entry.CurrentBuildId != null ? await db.Builds.FindAsync(entry.CurrentBuildId) : null;
         var status = !allowed ? 404 : build == null ? 503 : await DistributionStatus(entry.OwnerId, build, entry.Blocked);
         if (status == 200 && build != null && etags.Contains(build.ETag)) status = 304;
         db.AccessLogs.Add(new Access(Guid.NewGuid(), entry.Id, DateTime.UtcNow, ip, agent, status));

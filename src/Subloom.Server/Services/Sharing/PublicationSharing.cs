@@ -17,11 +17,13 @@ internal sealed partial class SharingService
             .Select(d => d.ResourceId).ToArrayAsync();
         var old = await db.Dependencies.Where(d => d.ProfileId == id && d.Published)
             .Select(d => d.ResourceId).ToArrayAsync();
+        var addedIds = draft.Except(old).ToArray();
+        var dropping = old.Except(draft).ToArray();
         var items = (await Objects(owner)).ToDictionary(x => x.Id);
         List<GrantChange> added = [], removed = [];
         foreach (var user in recipients)
         {
-            foreach (var resource in await Profiles.DependencyService.Missing(db, user.Id, draft))
+            foreach (var resource in await Profiles.DependencyService.Missing(db, user.Id, addedIds))
             {
                 if (!items.TryGetValue(resource, out var item) || item.OwnerId != owner)
                     throw new InvalidInputException($"接收者「{user.Name}」缺少依赖「{item?.Name}」，请原所有者先授权");
@@ -29,7 +31,6 @@ internal sealed partial class SharingService
                     throw new InvalidInputException($"接收者「{user.Name}」已禁用，无法新增授权");
                 added.Add(new(resource, user.Id, item.Name, user.Name));
             }
-            var dropping = old.Except(draft).ToArray();
             if (dropping.Length == 0) continue;
             var automatic = await cleanup.Orphans(id).Where(g => g.UserId == user.Id &&
                 dropping.Contains(g.ResourceId)).Select(g => g.ResourceId).ToArrayAsync();

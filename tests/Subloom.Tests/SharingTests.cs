@@ -59,11 +59,19 @@ public class SharingTests
         Assert.Single((await b.GetFromJsonAsync<JsonElement[]>($"/api/sources/{src}/nodes"))!);
         Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync($"/api/profiles/{profile}")).StatusCode);
         Assert.Contains("SG", await b.GetStringAsync($"/api/resources/{src}/content"));
+        var sharedLink = await Create(b, $"profiles/{profile}/tokens", new TokenInput("共享设备"));
+        var sharedPath = await b.GetStringAsync($"/api/tokens/{sharedLink}");
         (await a.DeleteAsync($"/api/resources/{src}/grants/{bob}")).EnsureSuccessStatusCode();
         Assert.Empty((await b.GetFromJsonAsync<JsonElement[]>("/api/profiles/shared"))!);
-        Assert.Empty((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/shared"))!);
-        Assert.Empty((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/objects"))!);
-        (await a.PostAsJsonAsync(grant, new GrantInput(bob, [src, match]))).EnsureSuccessStatusCode();
+        var paused = Assert.Single((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/shared"))!);
+        Assert.True(paused.GetProperty("missing").GetBoolean());
+        Assert.Equal(match, Assert.Single((await b.GetFromJsonAsync<JsonElement[]>("/api/catalog/objects"))!).GetProperty("id").GetGuid());
+        Assert.Equal(HttpStatusCode.NotFound, (await b.PostAsJsonAsync($"/api/profiles/{profile}/copy", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await b.GetAsync(sharedPath)).StatusCode);
+        await Create(a, $"profiles/{profile}/publish?version=2", new { });
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await b.GetAsync(sharedPath)).StatusCode);
+        (await a.PostAsJsonAsync(grant, new GrantInput(bob, [src]))).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.OK, (await b.GetAsync(sharedPath)).StatusCode);
         foreach (var resource in new[] { src, match })
             (await a.PostAsJsonAsync($"/api/resources/{resource}/grants", new GrantInput(bob, []))).EnsureSuccessStatusCode();
         var copy = await Create(b, $"profiles/{profile}/copy", new { });
@@ -77,6 +85,7 @@ public class SharingTests
         Assert.Equal(HttpStatusCode.OK, original.StatusCode);
         Assert.Equal("192.0.2.42", Assert.Single((await b.GetFromJsonAsync<Access[]>($"/api/tokens/{link}/logs"))!).Ip);
         (await a.DeleteAsync($"{grant}/{bob}")).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NotFound, (await b.GetAsync(sharedPath)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await b.GetAsync(path)).StatusCode);
         (await a.PutAsJsonAsync($"/api/sources/{src}", new ResourceInput("节点", BuildTests.Local("JP").Content)))
             .EnsureSuccessStatusCode();
@@ -103,7 +112,9 @@ public class SharingTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await b.SendAsync(revoked)).StatusCode);
         Assert.Empty((await b.GetFromJsonAsync<Source[]>("/api/sources"))!);
         var cleaned = await background.Profiles.AsNoTracking().SingleAsync(p => p.Id == copy);
-        Assert.Null(cleaned.PublishedRevisionId);
+        Assert.NotNull(cleaned.PublishedRevisionId);
+        Assert.True(cleaned.Blocked);
+        Assert.DoesNotContain(src.ToString(), (await background.Revisions.SingleAsync(r => r.Id == cleaned.PublishedRevisionId)).Document);
         Assert.Null(cleaned.CurrentBuildId);
         Assert.DoesNotContain(src.ToString(), cleaned.Draft);
         Assert.False(await background.Dependencies.AnyAsync(d => d.ProfileId == copy && d.ResourceId == src));
@@ -198,8 +209,10 @@ public class SharingTests
         Assert.False(await db.Grants.AnyAsync(g => g.ResourceId == match));
     }
 
-    [Fact]
-    public async Task MutualSharesReportUnpublicationAfterCascadingRevocation()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MutualSharesKeepIndependentPermissionsAndResumeOriginalLinks(bool hasBackup)
     {
         await using var app = Start();
         using var a = app.CreateClient();
@@ -215,21 +228,71 @@ public class SharingTests
         var p = await Create(a, "profiles", new Draft(null, "甲", 0, Document(src, first)));
         await Create(a, $"profiles/{p}/publish?version=1", new { });
         (await a.PostAsJsonAsync($"/api/resources/{p}/grants", new GrantInput(bob, [src, first]))).EnsureSuccessStatusCode();
-        var q = await Create(b, "profiles", new Draft(null, "乙", 0, Document(src, second)));
+        var document = Document(src, second);
+        if (hasBackup)
+        {
+            (await a.PostAsJsonAsync($"/api/resources/{other}/grants", new GrantInput(bob, []))).EnsureSuccessStatusCode();
+            document = document with { SourceIds = [src, other] };
+        }
+        var collection = document.Collections.Single() with
+        {
+            Include = "SG|TW",
+            Inputs = document.SourceIds.Select(id => new Input("source", id)).ToArray()
+        };
+        document = document with { Collections = [collection] };
+        var q = await Create(b, "profiles", new Draft(null, "乙", 0, document));
         await Create(b, $"profiles/{q}/publish?version=1", new { });
         (await b.PostAsJsonAsync($"/api/resources/{q}/grants", new GrantInput(alice, [second]))).EnsureSuccessStatusCode();
 
-        // 甲停用共享来源，乙因此无法发布，甲随之失去乙规则。
+        var link = await Create(a, $"profiles/{q}/tokens", new TokenInput("甲设备"));
+        var path = await a.GetStringAsync($"/api/tokens/{link}");
+        var ownLink = await Create(b, $"profiles/{q}/tokens", new TokenInput("乙设备"));
+        var ownPath = await b.GetStringAsync($"/api/tokens/{ownLink}");
+        Assert.Contains("SG", await a.GetStringAsync(path));
+        // 甲移除共享来源。无论乙是否能重建，乙规则仍然共享给甲。
         await Create(a, "profiles", new Draft(p, "甲", 2, Document(other, second)));
         var changes = await a.GetFromJsonAsync<JsonElement>($"/api/profiles/{p}/sharing-changes");
         var response = await a.PostAsJsonAsync($"/api/profiles/{p}/publish?version=3", changes);
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("sharing_unpublished", (await response.Content.ReadFromJsonAsync<Diagnostic>())!.Code);
+        response.EnsureSuccessStatusCode();
+        var summary = Assert.Single((await a.GetFromJsonAsync<JsonElement[]>("/api/catalog/shared"))!);
+        Assert.Equal(!hasBackup, summary.GetProperty("blocked").GetBoolean());
+        Assert.False(summary.GetProperty("missing").GetBoolean());
+        var shared = Assert.Single((await a.GetFromJsonAsync<JsonElement[]>("/api/profiles/shared"))!);
+        var published = shared.GetProperty("document").Deserialize<Profile>(JsonSerializerOptions.Web)!;
+        var draft = (await b.GetFromJsonAsync<Draft>($"/api/profiles/{q}"))!.Document;
+        foreach (var cleaned in new[] { draft, published })
+        {
+            Assert.Equal(hasBackup ? new[] { other } : Array.Empty<Guid>(), cleaned.SourceIds);
+            var remaining = Assert.Single(cleaned.Collections);
+            Assert.Equal(collection.Id, remaining.Id);
+            Assert.Equal(collection.Name, remaining.Name);
+            Assert.Equal(collection.Include, remaining.Include);
+            Assert.Equal(cleaned.SourceIds.Select(id => new Input("source", id)), remaining.Inputs);
+            Assert.Equal(new Input("collection", collection.Id), Assert.Single(Assert.Single(cleaned.Groups).Members));
+        }
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<SubloomDbContext>();
-        Assert.False(await db.Grants.AnyAsync());
-        Assert.False(await db.Profiles.AnyAsync(x => x.CurrentBuildId != null || x.PublishedRevisionId != null));
-        Assert.False(await db.Dependencies.AnyAsync(d => d.Published || d.ResourceId == src || (d.ProfileId == p && d.ResourceId == second)));
+        Assert.True(await db.Grants.AnyAsync(g => g.ResourceId == second && g.UserId == alice && g.Automatic));
+        Assert.True(await db.Profiles.AnyAsync(x => x.Id == p && x.CurrentBuildId != null && !x.Blocked));
+        Assert.False(await db.Dependencies.AnyAsync(d => d.ResourceId == src));
+        Assert.True(await db.Dependencies.AnyAsync(d => d.Published && d.ProfileId == q && d.ResourceId == second));
+        if (!hasBackup)
+        {
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await a.GetAsync(path)).StatusCode);
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await b.GetAsync(ownPath)).StatusCode);
+            (await b.PostAsync($"/api/profiles/{q}/rebuild", null)).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, (await a.GetAsync(path)).StatusCode);
+            var repaired = draft with
+            {
+                SourceIds = [other],
+                Collections = [draft.Collections.Single() with { Inputs = [new("source", other)] }]
+            };
+            await Create(b, "profiles", new Draft(q, "乙", 3, repaired));
+            await Create(b, $"profiles/{q}/publish?version=4", new { });
+        }
+        Assert.DoesNotContain("SG", await a.GetStringAsync(path));
+        Assert.Contains("TW", await a.GetStringAsync(path));
+        Assert.Contains("TW", await b.GetStringAsync(ownPath));
     }
 
     [Fact]

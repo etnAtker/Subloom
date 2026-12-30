@@ -47,13 +47,20 @@ internal static class CatalogEndpoints
             return db.Profiles.Where(p => p.OwnerId == owner).OrderBy(p => p.Name)
                 .Select(p => new
                 {
-                    p.Id, p.Name, p.Version, p.CurrentBuildId, p.Error, p.Diagnostic, p.Pending, p.Blocked,
+                    p.Id, p.Name, p.Version, p.PublishedRevisionId, p.CurrentBuildId, p.Error, p.Diagnostic, p.Pending, p.Blocked,
                     unpublishedChanges = db.Revisions.Any(r => r.Id == p.PublishedRevisionId && r.Document != p.Draft)
                 }).ToArrayAsync();
         });
         catalog.MapGet("/shared", (SubloomDbContext db, ClaimsPrincipal user) =>
-            db.SharedProfiles(user.GetUserId()).Select(p => new { p.Id, p.Name,
-                sharedBy = db.Users.Where(u => u.Id == p.OwnerId).Select(u => u.Name).FirstOrDefault() }).ToArrayAsync());
+        {
+            var recipient = user.GetUserId();
+            var missing = db.MissingProfileGrants().Where(g => g.UserId == recipient).Select(g => g.ResourceId);
+            return db.GrantedProfiles(recipient).Select(p => new
+            {
+                p.Id, p.Name, p.Blocked, missing = missing.Contains(p.Id),
+                sharedBy = db.Users.Where(u => u.Id == p.OwnerId).Select(u => u.Name).FirstOrDefault()
+            }).ToArrayAsync();
+        });
         catalog.MapGet("/resources", (bool source, SubloomDbContext db, ClaimsPrincipal user, IMemoryCache cache) =>
             db.ResourceItemsAsync(user.GetUserId(), source, null, cache));
         catalog.MapPost("/resources", (bool source, Guid[] ids, SubloomDbContext db, ClaimsPrincipal user, IMemoryCache cache) =>

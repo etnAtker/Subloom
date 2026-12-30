@@ -137,13 +137,6 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         await db.SaveChangesAsync();
         await cleanup.ReconcileAsync();
         await tx.CommitAsync();
-        // 双向共享的依赖可能在连锁撤权中失效，清理结果必须保留。
-        if (p.CurrentBuildId == null)
-        {
-            log.LogWarning("配置 {Profile} 在共享依赖清理后已取消发布", id);
-            return (null, new Diagnostic("sharing_unpublished",
-                "共享依赖变更后无法重新发布，已清理失效引用并取消发布。" + p.Error, id));
-        }
         log.LogInformation("配置 {Profile} 已发布，成品 {Build}", id, p.CurrentBuildId);
         return (p.CurrentBuildId, null);
     }

@@ -19,15 +19,6 @@ internal sealed class GrantCleanup(SubloomDbContext db, ProfileBuildService buil
             select a).Any()
         select g;
 
-    private IQueryable<Grant> BrokenShares() =>
-        from g in db.Grants
-        join p in db.Profiles on g.ResourceId equals p.Id
-        where p.PublishedRevisionId == null || db.Dependencies.Any(d =>
-            d.ProfileId == p.Id && d.Published &&
-            !db.Resources.Any(r => r.Id == d.ResourceId && (r.OwnerId == g.UserId ||
-                db.Grants.Any(a => a.UserId == g.UserId && a.ResourceId == r.Id))))
-        select g;
-
     private IQueryable<Dependency> LostReferences() =>
         from d in db.Dependencies
         join p in db.Profiles on d.ProfileId equals p.Id
@@ -42,30 +33,19 @@ internal sealed class GrantCleanup(SubloomDbContext db, ProfileBuildService buil
         await tx.CommitAsync();
     }
 
-    // 调用方在同一事务中修改授权或发布索引。取消发布可能导致下一层共享失效。
+    // 清理的是配置所有者失去的外部资源，不会改变其自有资源的自动授权来源。
     internal async Task<(int Grants, int Profiles, int Links)> ReconcileAsync()
     {
-        var removed = 0;
-        HashSet<Guid> affected = [];
-        while (true)
-        {
-            var deleted = await Orphans().ExecuteDeleteAsync();
-            deleted += await BrokenShares().ExecuteDeleteAsync();
-            removed += deleted;
-            if (deleted > 0) continue;
-            var lost = await LostReferences().ToListAsync();
-            if (lost.Count == 0) break;
-            foreach (var group in lost.GroupBy(d => d.ProfileId))
-            {
-                affected.Add(group.Key);
-                await CleanProfile((await db.Profiles.FindAsync(group.Key))!, group.ToArray());
-            }
-            await db.SaveChangesAsync();
-        }
+        var removed = await Orphans().ExecuteDeleteAsync();
+        var lost = await LostReferences().ToListAsync();
+        var affected = lost.GroupBy(d => d.ProfileId).ToArray();
+        foreach (var group in affected)
+            await CleanProfile((await db.Profiles.FindAsync(group.Key))!, group.ToArray());
+        if (affected.Length > 0) await db.SaveChangesAsync();
         var links = await db.Links.Where(t => !t.Revoked && t.UserId != null &&
             !db.Grants.Any(g => g.ResourceId == t.ProfileId && g.UserId == t.UserId))
             .ExecuteUpdateAsync(u => u.SetProperty(t => t.Revoked, true));
-        return (removed, affected.Count, links);
+        return (removed, affected.Length, links);
     }
 
     private async Task CleanProfile(LibraryProfile profile, Dependency[] lost)
@@ -84,29 +64,33 @@ internal sealed class GrantCleanup(SubloomDbContext db, ProfileBuildService buil
 
         profile.Change++;
         var old = await db.Revisions.FindAsync(profile.PublishedRevisionId);
-        profile.CurrentBuildId = profile.PublishedRevisionId = null;
-        profile.Blocked = profile.Pending = false;
+        profile.CurrentBuildId = null;
+        profile.Blocked = true;
+        profile.Pending = false;
         if (old == null)
         {
+            profile.PublishedRevisionId = null;
             await db.Dependencies.Where(d => d.ProfileId == profile.Id && d.Published).ExecuteDeleteAsync();
             return;
         }
 
         var started = DateTime.UtcNow;
         var document = Clean(old.Document);
-        RenderedProfile result;
-        try { result = await builder.Render(profile.OwnerId, document); }
+        var revision = new Revision(Guid.NewGuid(), profile.Id, JsonSerializer.Serialize(document), started);
+        db.Revisions.Add(revision);
+        profile.PublishedRevisionId = revision.Id;
+        await DependencyService.Index(db, profile.Id, document, true);
+        try
+        {
+            var result = await builder.Render(profile.OwnerId, document);
+            builder.StoreBuild(profile, revision, result);
+        }
         catch (Exception ex) when (InputDiagnostics.InputError(ex))
         {
             profile.Error = InputDiagnostics.Describe(ex, profile.Id).Message;
-            await db.Dependencies.Where(d => d.ProfileId == profile.Id && d.Published).ExecuteDeleteAsync();
-            db.Tasks.Add(new(Guid.NewGuid(), profile.OwnerId, profile.Id, "撤销共享", "取消发布", started, DateTime.UtcNow, profile.Error));
+            db.Tasks.Add(new(Guid.NewGuid(), profile.OwnerId, profile.Id, "撤销共享", "暂停分发", started, DateTime.UtcNow, profile.Error));
             return;
         }
-        var revision = new Revision(Guid.NewGuid(), profile.Id, JsonSerializer.Serialize(document), started);
-        db.Revisions.Add(revision);
-        await DependencyService.Index(db, profile.Id, document, true);
-        builder.StoreBuild(profile, revision, result);
         db.Tasks.Add(new(Guid.NewGuid(), profile.OwnerId, profile.Id, "撤销共享", "重新发布", started, DateTime.UtcNow, null));
     }
 }

@@ -27,6 +27,10 @@ internal sealed partial class SharingService
         var names = await db.Users.Where(u => people.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Name);
         var profiles = objects.Values.Where(x => x.Kind == "配置").Select(x => x.Id).ToArray();
         var edges = await db.Dependencies.Where(d => d.Published && profiles.Contains(d.ProfileId)).ToListAsync();
+        var missing = (await db.MissingProfileGrants().Where(g => g.UserId == user || ids.Contains(g.ResourceId))
+            .Select(g => new GrantKey(g.ResourceId, g.UserId)).ToListAsync()).ToHashSet();
+        var blocked = await db.Profiles.Where(p => profiles.Contains(p.Id) && p.Blocked)
+            .Select(p => p.Id).ToListAsync();
         var access = grants.Select(g => (g.ResourceId, g.UserId)).ToHashSet();
         var rows = grants.Where(g => objects.ContainsKey(g.ResourceId)).Select(g =>
         {
@@ -38,6 +42,7 @@ internal sealed partial class SharingService
             return new
             {
                 item.Id, item.Kind, item.Name, incoming, g.UserId, g.Automatic, g.Created,
+                blocked = blocked.Contains(item.Id), missing = missing.Contains(new(item.Id, g.UserId)),
                 person = names[incoming ? item.OwnerId : g.UserId],
                 related = related.Where(objects.ContainsKey).Select(id => new { id, objects[id].Name, objects[id].Kind })
             };

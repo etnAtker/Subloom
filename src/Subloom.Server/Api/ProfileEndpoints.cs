@@ -29,7 +29,7 @@ internal static class ProfileEndpoints
                 var p = item.Profile;
                 return new
                 {
-                    p.Id, p.Name, p.Version, p.CurrentBuildId, p.Error, p.Diagnostic, p.Pending, p.Blocked,
+                    p.Id, p.Name, p.Version, p.PublishedRevisionId, p.CurrentBuildId, p.Error, p.Diagnostic, p.Pending, p.Blocked,
                     item.UnpublishedChanges, document = JsonSerializer.Deserialize<Profile>(p.Draft)
                 };
             });
