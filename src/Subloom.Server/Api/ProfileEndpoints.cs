@@ -46,9 +46,11 @@ internal static class ProfileEndpoints
         });
         api.MapPost("/profiles/preview", async (Profile document, ClaimsPrincipal user, ProfileService service) =>
             Results.Text(await service.PreviewAsync(user.GetUserId(), document)));
-        api.MapPost("/profiles/{id:guid}/publish", async (Guid id, int version, ClaimsPrincipal user, ProfileService service) =>
+        api.MapGet("/profiles/{id:guid}/sharing-changes", (Guid id, ClaimsPrincipal user, Services.Sharing.SharingService service) =>
+            service.PublicationAsync(user.GetUserId(), id));
+        api.MapPost("/profiles/{id:guid}/publish", async (Guid id, int version, PublishSharing? approval, ClaimsPrincipal user, ProfileService service) =>
         {
-            var result = await service.PublishAsync(user.GetUserId(), id, version);
+            var result = await service.PublishAsync(user.GetUserId(), id, version, approval);
             return result.Error == null ? Results.Ok(result.BuildId) : Results.BadRequest(result.Error);
         }).WithTags("LibraryEndpoints");
         api.MapPost("/profiles/{id:guid}/rebuild", async (Guid id, ClaimsPrincipal user, ProfileService service) =>

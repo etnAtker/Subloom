@@ -2,10 +2,11 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Subloom.Core;
+using Subloom.Server.Services.Sharing;
 
 namespace Subloom.Server.Services.Profiles;
 
-internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService builder, ILogger<LibraryProfile> log)
+internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService builder, SharingService sharing, GrantCleanup cleanup, ILogger<LibraryProfile> log)
 {
     internal Task<ProfileSummary[]> ListAsync(Guid owner) => db.ListProfilesAsync(owner);
 
@@ -77,6 +78,7 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         if (await db.Profiles.Where(p => p.Id == id && p.OwnerId == owner).ExecuteDeleteAsync() == 0)
             throw new EntityNotFoundException();
         await db.Grants.Where(g => g.ResourceId == id).ExecuteDeleteAsync();
+        await cleanup.ReconcileAsync();
         await tx.CommitAsync();
     }
 
@@ -87,10 +89,9 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
             : await db.Profiles.SingleOrDefaultAsync(x => x.Id == input.Id && x.OwnerId == owner);
         if (p == null) throw new EntityNotFoundException();
         if (input.Version != p.Version) throw new WriteConflictException();
-        var existing = input.Id == null ? [] : DependencyService.References(JsonSerializer.Deserialize<Profile>(p.Draft)!);
-        var added = DependencyService.References(input.Document).Except(existing).ToArray();
-        if (added.Length > 0 && (await DependencyService.Missing(db, owner, added)).Length > 0)
-            throw new InvalidInputException("不能新增未获授权的依赖");
+        await using var tx = await db.Database.BeginTransactionAsync();
+        if ((await DependencyService.Missing(db, owner, DependencyService.References(input.Document))).Length > 0)
+            throw new InvalidInputException("不能引用未获授权的依赖");
         if (input.Id == null) db.Profiles.Add(p);
         p.Version++;
         p.Name = input.Name;
@@ -100,10 +101,11 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         catch (Exception ex) when (InputDiagnostics.InputError(ex)) { p.Diagnostic = InputDiagnostics.Describe(ex, p.Id); }
         await DependencyService.Index(db, p.Id, input.Document, false);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return p.Id;
     }
 
-    internal async Task<(Guid? BuildId, Diagnostic? Error)> PublishAsync(Guid owner, Guid id, int version)
+    internal async Task<(Guid? BuildId, Diagnostic? Error)> PublishAsync(Guid owner, Guid id, int version, PublishSharing? approval = null)
     {
         var p = await db.Profiles.SingleOrDefaultAsync(x => x.Id == id && x.OwnerId == owner);
         if (p == null) throw new EntityNotFoundException();
@@ -125,9 +127,7 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         var latest = await builder.SnapshotIds(owner, document);
         if (latest != result.Inputs) throw new WriteConflictException();
         if ((await DependencyService.Missing(db, owner, DependencyService.References(document))).Length != 0) throw new AccessDeniedException();
-        foreach (var recipient in await db.Grants.Where(g => g.ResourceId == id).Select(g => g.UserId).ToListAsync())
-            if ((await DependencyService.Missing(db, recipient, DependencyService.References(document))).Length > 0)
-                throw new InvalidInputException("共享接收者缺少依赖授权");
+        await sharing.ConfirmPublicationAsync(owner, id, approval);
         await DependencyService.Index(db, p.Id, document, true);
         db.Revisions.Add(revision);
         builder.StoreBuild(p, revision, result);
@@ -135,7 +135,15 @@ internal sealed class ProfileService(SubloomDbContext db, ProfileBuildService bu
         db.Tasks.Add(new(Guid.NewGuid(), owner, id, "发布", "构建", started, DateTime.UtcNow, null));
         p.Version++;
         await db.SaveChangesAsync();
+        await cleanup.ReconcileAsync();
         await tx.CommitAsync();
+        // 双向共享的依赖可能在连锁撤权中失效，清理结果必须保留。
+        if (p.CurrentBuildId == null)
+        {
+            log.LogWarning("配置 {Profile} 在共享依赖清理后已取消发布", id);
+            return (null, new Diagnostic("sharing_unpublished",
+                "共享依赖变更后无法重新发布，已清理失效引用并取消发布。" + p.Error, id));
+        }
         log.LogInformation("配置 {Profile} 已发布，成品 {Build}", id, p.CurrentBuildId);
         return (p.CurrentBuildId, null);
     }

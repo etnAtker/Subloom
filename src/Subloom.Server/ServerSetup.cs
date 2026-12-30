@@ -50,6 +50,7 @@ public static class ServerSetup
         services.AddScoped<ResourceService>();
         services.AddScoped<ResourceUpdateService>();
         services.AddScoped<SharingService>();
+        services.AddScoped<GrantCleanup>();
 
         var limits = Limits.Read();
         services.AddSingleton(limits);
@@ -70,7 +71,10 @@ public static class ServerSetup
     public static async Task ConfigureServerAsync(this WebApplication app)
     {
         await using (var scope = app.Services.CreateAsyncScope())
+        {
             await scope.ServiceProvider.GetRequiredService<SubloomDbContext>().Database.MigrateAsync();
+            await scope.ServiceProvider.GetRequiredService<GrantCleanup>().RepairAsync();
+        }
 
         var log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Subloom.Server");
         log.LogInformation("Server 启动，版本 {Version}，数据库迁移完成，数据目录 {Directory}",

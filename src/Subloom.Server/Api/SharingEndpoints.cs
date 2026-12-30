@@ -11,6 +11,17 @@ internal static class SharingEndpoints
 {
     internal static void MapSharing(this RouteGroupBuilder api)
     {
+        api.MapGet("/sharing", (SharingService service, ClaimsPrincipal user) =>
+            service.ManagementAsync(user.GetUserId()));
+        api.MapPost("/sharing/grant", (BatchShare input, bool? preview, ClaimsPrincipal user, SharingService service) =>
+            service.BatchAsync(user.GetUserId(), input, preview == true));
+        api.MapPost("/sharing/promote", async (GrantSelection input, ClaimsPrincipal user, SharingService service) =>
+        {
+            await service.PromoteAsync(user.GetUserId(), input);
+            return Results.NoContent();
+        });
+        api.MapPost("/sharing/revoke", (GrantSelection[] input, bool? preview, ClaimsPrincipal user, SharingService service) =>
+            service.RevokeBatchAsync(user.GetUserId(), input, preview == true));
         api.MapGet("/recipients", (SharingService service, ClaimsPrincipal user) =>
             service.Recipients(user.GetUserId()).Select(u => new { u.Id, u.Name }).ToArrayAsync());
         api.MapGet("/resources/{id:guid}/grants", async (Guid id, ClaimsPrincipal user, SharingService service) =>

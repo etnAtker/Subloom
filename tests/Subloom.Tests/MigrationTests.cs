@@ -16,6 +16,27 @@ public class MigrationTests
             .ConfigureWarnings(w => w.Throw(RelationalEventId.NonTransactionalMigrationOperationWarning)).Options);
 
     [Fact]
+    public async Task ExistingGrantsStayManualAndLinksStayWithProfileOwner()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
+        await connection.OpenAsync();
+        await using var db = Open(connection);
+        await db.Database.MigrateAsync("20261230022822_ClientUpdateInterval");
+        var owner = new Account { Name = "alice", NormalizedName = "ALICE" };
+        var recipient = new Account { Name = "bob", NormalizedName = "BOB" };
+        var profile = new LibraryProfile { OwnerId = owner.Id, Name = "配置", Draft = "{}" };
+        db.AddRange(owner, recipient, profile);
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO Grants (ResourceId,UserId,Created) VALUES ({profile.Id},{recipient.Id},CURRENT_TIMESTAMP);
+            INSERT INTO Links (Id,ProfileId,Token,Note,Revoked) VALUES ({Guid.NewGuid()},{profile.Id},'test','',0);
+            """);
+        await db.Database.MigrateAsync();
+        Assert.False((await db.Grants.SingleAsync()).Automatic);
+        Assert.Null((await db.Links.SingleAsync()).UserId);
+    }
+
+    [Fact]
     public async Task LocalLibraryUpgradeKeepsSourcesRulesAndSnapshots()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");

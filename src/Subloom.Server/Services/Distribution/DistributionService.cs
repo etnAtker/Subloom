@@ -14,11 +14,14 @@ internal sealed class DistributionService(SubloomDbContext db)
 {
     internal async Task<Guid> CreateAsync(Guid owner, Guid id, TokenInput input)
     {
-        if (!await db.Profiles.AnyAsync(x => x.Id == id && x.OwnerId == owner)) throw new EntityNotFoundException();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        var own = await db.Profiles.AnyAsync(x => x.Id == id && x.OwnerId == owner);
+        if (!own && !await db.SharedProfiles(owner).AnyAsync(p => p.Id == id)) throw new EntityNotFoundException();
         var link = new Link(Guid.NewGuid(), id, WebEncoders.Base64UrlEncode(RandomNumberGenerator.GetBytes(32)),
-            input.Note, false);
+            input.Note, false, own ? null : owner);
         db.Links.Add(link);
         await db.SaveChangesAsync();
+        await tx.CommitAsync();
         return link.Id;
     }
 
@@ -38,7 +41,7 @@ internal sealed class DistributionService(SubloomDbContext db)
 
 
     internal IQueryable<Link> OwnedLinks(Guid owner) =>
-        from t in db.Links join p in db.Profiles on t.ProfileId equals p.Id where p.OwnerId == owner select t;
+        from t in db.Links join p in db.Profiles on t.ProfileId equals p.Id where (t.UserId ?? p.OwnerId) == owner select t;
 
     private async Task<int> DistributionStatus(Guid owner, Build build, bool blocked)
     {
@@ -55,9 +58,12 @@ internal sealed class DistributionService(SubloomDbContext db)
                            join p in db.Profiles on t.ProfileId equals p.Id
                            join u in db.Users on p.OwnerId equals u.Id
                            where t.Token == token
-                           select new { t.Id, t.Revoked, p.CurrentBuildId, p.Name, p.OwnerId, p.Blocked, u.DisabledAt }).SingleOrDefaultAsync();
+                           select new { t.Id, t.Revoked, t.UserId, t.ProfileId, p.CurrentBuildId, p.Name, p.OwnerId, p.Blocked, u.DisabledAt }).SingleOrDefaultAsync();
         if (entry == null) return new(404);
         var allowed = !entry.Revoked && entry.DisabledAt == null;
+        if (allowed && entry.UserId is Guid recipient)
+            allowed = await db.Users.AnyAsync(u => u.Id == recipient && u.DisabledAt == null)
+                && await db.SharedProfiles(recipient).AnyAsync(p => p.Id == entry.ProfileId);
         var build = allowed && entry.CurrentBuildId != null ? await db.Builds.FindAsync(entry.CurrentBuildId) : null;
         var status = !allowed ? 404 : build == null ? 503 : await DistributionStatus(entry.OwnerId, build, entry.Blocked);
         if (status == 200 && build != null && etags.Contains(build.ETag)) status = 304;

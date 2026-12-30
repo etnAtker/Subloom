@@ -52,7 +52,8 @@ internal static class CatalogEndpoints
                 }).ToArrayAsync();
         });
         catalog.MapGet("/shared", (SubloomDbContext db, ClaimsPrincipal user) =>
-            db.SharedProfiles(user.GetUserId()).Select(p => new { p.Id, p.Name }).ToArrayAsync());
+            db.SharedProfiles(user.GetUserId()).Select(p => new { p.Id, p.Name,
+                sharedBy = db.Users.Where(u => u.Id == p.OwnerId).Select(u => u.Name).FirstOrDefault() }).ToArrayAsync());
         catalog.MapGet("/resources", (bool source, SubloomDbContext db, ClaimsPrincipal user, IMemoryCache cache) =>
             db.ResourceItemsAsync(user.GetUserId(), source, null, cache));
         catalog.MapPost("/resources", (bool source, Guid[] ids, SubloomDbContext db, ClaimsPrincipal user, IMemoryCache cache) =>

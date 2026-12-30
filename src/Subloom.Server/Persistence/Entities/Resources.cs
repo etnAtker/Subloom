@@ -37,4 +37,4 @@ public sealed class ResourceState
 }
 
 [PrimaryKey(nameof(ResourceId), nameof(UserId))]
-public record Grant(Guid ResourceId, Guid UserId, DateTime Created);
+public record Grant(Guid ResourceId, Guid UserId, DateTime Created, bool Automatic = false);

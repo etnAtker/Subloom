@@ -5,7 +5,8 @@ using Subloom.Core;
 namespace Subloom.Server;
 
 internal record ResourceCatalog(SourceItem[] Sources, RuleItem[] Rules, StateItem[] States);
-internal record StateItem(Guid Id, bool Source, bool Enabled, bool Owned, bool Remote, string? Detected, StatusItem? Settings);
+internal record StateItem(Guid Id, bool Source, bool Enabled, bool Owned, bool Remote, string? Detected, StatusItem? Settings,
+    string? SharedBy, DateTime? UpdatedAt);
 internal record StatusItem(string? Error, string? Notice, Guid? MirrorId, DateTime? LastSuccessAt, DateTime? NextFetchAt);
 internal record SourceItem(Guid Id, string Name, string Prefix, bool HasContent);
 internal record RuleItem(Guid Id, string Name, int Count, bool HasMatch, bool HasContent);
@@ -40,7 +41,9 @@ public static class ResourceQueries
         if (ids != null) states = states.Where(r => ids.Contains(r.Id));
         var status = await states.Select(r => new StateItem(r.Id, r.Source, r.Enabled, r.OwnerId == owner,
             r.Url != null, r.Detected, r.OwnerId == owner
-                ? new StatusItem(r.Error, r.Notice, r.MirrorId, r.LastSuccessAt, r.NextFetchAt) : null)).ToArrayAsync();
+                ? new StatusItem(r.Error, r.Notice, r.MirrorId, r.LastSuccessAt, r.NextFetchAt) : null,
+            r.OwnerId == owner ? null : db.Users.Where(u => u.Id == r.OwnerId).Select(u => u.Name).FirstOrDefault(),
+            r.LastChangedAt ?? r.LastSuccessAt)).ToArrayAsync();
         if (source)
         {
             var sources = db.AvailableSources(owner);

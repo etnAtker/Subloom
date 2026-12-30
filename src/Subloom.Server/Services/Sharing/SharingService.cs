@@ -6,10 +6,10 @@ using Subloom.Server.Services.Resources;
 
 namespace Subloom.Server.Services.Sharing;
 
-internal record GrantInfo(Guid Id, string Name, DateTime Created);
+internal record GrantInfo(Guid Id, string Name, DateTime Created, bool Automatic);
 internal record ShareImpact(Guid[] Missing, Guid[] Own, int Affected, int Shared);
 
-internal sealed class SharingService(SubloomDbContext db)
+internal sealed partial class SharingService(SubloomDbContext db, GrantCleanup cleanup)
 {
     internal IQueryable<Account> Recipients(Guid owner) =>
         db.Users.Where(u => u.Id != owner && u.DisabledAt == null);
@@ -29,7 +29,7 @@ internal sealed class SharingService(SubloomDbContext db)
     {
         if (!await Owns(owner, id)) throw new EntityNotFoundException();
         return await (from g in db.Grants join u in db.Users on g.UserId equals u.Id
-                                 where g.ResourceId == id select new GrantInfo(u.Id, u.Name, g.Created)).ToArrayAsync();
+                                 where g.ResourceId == id select new GrantInfo(u.Id, u.Name, g.Created, g.Automatic)).ToArrayAsync();
     }
 
     internal async Task<ShareImpact> InspectAsync(Guid owner, Guid id, Guid recipient)
@@ -48,32 +48,11 @@ internal sealed class SharingService(SubloomDbContext db)
 
     internal async Task GrantAsync(Guid owner, Guid id, GrantInput input)
     {
-        var recipient = input.UserId;
-        await using var tx = await db.Database.BeginTransactionAsync();
-        if (recipient == owner || !await Owns(owner, id) ||
-            !await db.Users.AnyAsync(u => u.Id == recipient && u.DisabledAt == null)) throw new EntityNotFoundException();
-        var missing = await MissingForShare(id, recipient);
-        if (!missing.ToHashSet().SetEquals(input.Dependencies) ||
-            await db.Resources.CountAsync(r => missing.Contains(r.Id) && r.OwnerId == owner) != missing.Length)
-            throw new InvalidInputException("缺少依赖授权，或无权转授所选资源");
-        foreach (var resource in missing.Append(id))
-        {
-            if (await db.Grants.FindAsync(resource, recipient) != null) continue;
-            db.Grants.Add(new(resource, recipient, DateTime.UtcNow));
-            await DependencyService.Invalidate(db, resource, recipient: recipient);
-        }
-        await db.SaveChangesAsync();
-        await tx.CommitAsync();
+        await BatchAsync(owner, new([id], input.UserId, input.Dependencies), false);
     }
 
-    internal async Task RevokeAsync(Guid owner, Guid id, Guid recipient)
-    {
-        await using var tx = await db.Database.BeginTransactionAsync();
-        if (!await Owns(owner, id)) throw new EntityNotFoundException();
-        await db.Grants.Where(g => g.UserId == recipient && g.ResourceId == id).ExecuteDeleteAsync();
-        await DependencyService.Invalidate(db, id, true, recipient);
-        await tx.CommitAsync();
-    }
+    internal async Task RevokeAsync(Guid owner, Guid id, Guid recipient) =>
+        await RevokeBatchAsync(owner, [new(id, recipient)], false);
 
     internal async Task<object[]> SharedProfilesAsync(Guid owner)
     {
